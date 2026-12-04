@@ -59,14 +59,13 @@ func main() {
 type cli struct {
 	stdout, stderr io.Writer
 	store          *account.Store
-	discoverer     discoverer
+	discoverIMAP   func(context.Context, string, hearsay.Options) (hearsay.IMAP, error)
+	discoverCalDAV func(context.Context, string, hearsay.Options) (hearsay.CalDAV, error)
 	checkIMAP      func(context.Context, *account.Account, string) error
 	checkCalDAV    func(context.Context, *account.Account, string) error
 	readPassword   func() (string, error)
 	confirm        func() (bool, error)
-
-	// dialIMAP opens a mail connection. It is mail.Dial unless a test replaces it.
-	dialIMAP func(context.Context, mail.Config) (*mail.Client, error)
+	dialIMAP       func(context.Context, mail.Config) (*mail.Client, error)
 
 	// calendarClients holds each account's last calendar client, by email
 	// address, with the config it was built from. See dialCalendar.
@@ -79,29 +78,15 @@ type cachedCalendar struct {
 	client *calendar.Client
 }
 
-// discoverer is hearsay's discovery, behind an interface so tests can replace it.
-type discoverer interface {
-	DiscoverIMAP(ctx context.Context, email string, opts hearsay.Options) (hearsay.IMAP, error)
-	DiscoverCalDAV(ctx context.Context, email string, opts hearsay.Options) (hearsay.CalDAV, error)
-}
-
-type hearsayDiscoverer struct{}
-
-func (hearsayDiscoverer) DiscoverIMAP(ctx context.Context, email string, opts hearsay.Options) (hearsay.IMAP, error) {
-	return hearsay.DiscoverIMAP(ctx, email, opts)
-}
-
-func (hearsayDiscoverer) DiscoverCalDAV(ctx context.Context, email string, opts hearsay.Options) (hearsay.CalDAV, error) {
-	return hearsay.DiscoverCalDAV(ctx, email, opts)
-}
-
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	c := &cli{
-		stdout:      stdout,
-		stderr:      stderr,
-		discoverer:  hearsayDiscoverer{},
-		checkIMAP:   checkIMAP,
-		checkCalDAV: checkCalDAV,
+		stdout:         stdout,
+		stderr:         stderr,
+		discoverIMAP:   hearsay.DiscoverIMAP,
+		discoverCalDAV: hearsay.DiscoverCalDAV,
+		checkIMAP:      checkIMAP,
+		checkCalDAV:    checkCalDAV,
+		dialIMAP:       mail.Dial,
 	}
 	c.readPassword = c.promptPassword
 	c.confirm = c.promptConfirm
@@ -230,11 +215,7 @@ func (c *cli) dialMail(ctx context.Context, email string) (*mail.Client, error) 
 	if err != nil {
 		return nil, err
 	}
-	dial := c.dialIMAP
-	if dial == nil {
-		dial = mail.Dial
-	}
-	return dial(ctx, mailConfig(&a, password))
+	return c.dialIMAP(ctx, mailConfig(&a, password))
 }
 
 // dialCalendar reads the accounts and the password on every call, as either may

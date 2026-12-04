@@ -85,10 +85,8 @@ func (c *cli) accountAdd(ctx context.Context, args []string) int {
 	if err != nil && !errors.Is(err, account.ErrNoAccount) {
 		return c.fail(err)
 	}
-	for _, other := range existing {
-		if strings.EqualFold(other.Email, *email) {
-			return c.fail(fmt.Errorf("account %s already exists, run: pim-mcp account remove --email %s", other.Email, other.Email))
-		}
+	if other, err := account.Select(existing, *email); err == nil {
+		return c.fail(fmt.Errorf("account %s already exists, run: pim-mcp account remove --email %s", other.Email, other.Email))
 	}
 	// The environment password must not become a second account's password.
 	if err := c.store.CheckEnvForNewAccount(); err != nil {
@@ -147,7 +145,7 @@ func (c *cli) discover(ctx context.Context, a *account.Account, useISPDB bool) (
 	var found strings.Builder
 	opts := hearsay.Options{SkipISPDB: !useISPDB}
 	if a.IMAP.Addr == "" {
-		imap, err := c.discoverer.DiscoverIMAP(ctx, a.Email, opts)
+		imap, err := c.discoverIMAP(ctx, a.Email, opts)
 		if err != nil {
 			return "", fmt.Errorf("%w, pass --imap", err)
 		}
@@ -158,7 +156,7 @@ func (c *cli) discover(ctx context.Context, a *account.Account, useISPDB bool) (
 		fmt.Fprintf(&found, "  imap:     %s (%s), from %s\n", a.IMAP.Addr, a.IMAP.Security, imap.Source)
 	}
 	if a.CalDAV.URL == "" {
-		caldav, err := c.discoverer.DiscoverCalDAV(ctx, a.Email, opts)
+		caldav, err := c.discoverCalDAV(ctx, a.Email, opts)
 		if err != nil {
 			return "", fmt.Errorf("%w, pass --caldav", err)
 		}
@@ -326,11 +324,11 @@ func (c *cli) accountRemove(email string) int {
 		}
 		email = accounts[0].Email
 	}
-	wasDefault := strings.EqualFold(accounts[0].Email, email)
 	removed, err := c.store.Remove(email)
 	if err != nil {
 		return c.fail(err)
 	}
+	wasDefault := removed.Email == accounts[0].Email
 	// The keychain entry is named by the address as it was stored.
 	if err := account.DeletePassword(removed.Email); err != nil {
 		return c.fail(fmt.Errorf("removed the account, but its password is still stored: %w", err))

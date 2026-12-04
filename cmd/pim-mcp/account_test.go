@@ -68,10 +68,9 @@ func newHarness(t *testing.T) *harness {
 	t.Setenv(account.PasswordEnv, "")
 	h := &harness{dir: t.TempDir()}
 	h.cli = &cli{
-		stdout:     &h.stdout,
-		stderr:     &h.stderr,
-		store:      account.NewStore(h.dir),
-		discoverer: &fakeDiscoverer{},
+		stdout: &h.stdout,
+		stderr: &h.stderr,
+		store:  account.NewStore(h.dir),
 		checkIMAP: func(context.Context, *account.Account, string) error {
 			return h.imapErr
 		},
@@ -88,7 +87,12 @@ func newHarness(t *testing.T) *harness {
 			return testPassword, nil
 		},
 	}
+	h.discover(&fakeDiscoverer{})
 	return h
+}
+
+func (h *harness) discover(f *fakeDiscoverer) {
+	h.cli.discoverIMAP, h.cli.discoverCalDAV = f.DiscoverIMAP, f.DiscoverCalDAV
 }
 
 func (h *harness) run(args ...string) int {
@@ -422,7 +426,7 @@ func discovered() *fakeDiscoverer {
 
 func TestAccountAddDiscoversAndConfirmsBeforeAskingForThePassword(t *testing.T) {
 	h := newHarness(t)
-	h.cli.discoverer = discovered()
+	h.discover(discovered())
 	var order []string
 	h.answer = true
 	confirm := h.cli.confirm
@@ -467,7 +471,7 @@ func TestAccountAddDiscoversAndConfirmsBeforeAskingForThePassword(t *testing.T) 
 
 func TestAccountAddDecliningSavesNothing(t *testing.T) {
 	h := newHarness(t)
-	h.cli.discoverer = discovered()
+	h.discover(discovered())
 	h.answer = false
 
 	code := h.run("account", "add", "--email", "me@example.org")
@@ -485,7 +489,7 @@ func TestAccountAddDecliningSavesNothing(t *testing.T) {
 
 func TestAccountAddConfirmFailureSavesNothing(t *testing.T) {
 	h := newHarness(t)
-	h.cli.discoverer = discovered()
+	h.discover(discovered())
 	h.cli.confirm = func() (bool, error) { return false, errors.New("no terminal") }
 
 	if code := h.run("account", "add", "--email", "me@example.org"); code == 0 {
@@ -502,7 +506,7 @@ func TestAccountAddConfirmFailureSavesNothing(t *testing.T) {
 func TestAccountAddFlagsSkipDiscoveryForThatService(t *testing.T) {
 	h := newHarness(t)
 	fake := discovered()
-	h.cli.discoverer = fake
+	h.discover(fake)
 	h.answer = true
 
 	code := h.run("account", "add", "--email", "me@example.org", "--username", "flag-user",
@@ -527,7 +531,7 @@ func TestAccountAddFlagsSkipDiscoveryForThatService(t *testing.T) {
 func TestAccountAddFlagsForEverythingNeedNoConfirmation(t *testing.T) {
 	h := newHarness(t)
 	fake := discovered()
-	h.cli.discoverer = fake
+	h.discover(fake)
 
 	if code := h.run(addArgs...); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", code, h.stderr.String())
@@ -542,7 +546,7 @@ func TestAccountAddDiscoveredPlainTransportIsRefused(t *testing.T) {
 	h := newHarness(t)
 	fake := discovered()
 	fake.caldav.URL = "http://dav.found.example.org/"
-	h.cli.discoverer = fake
+	h.discover(fake)
 	h.answer = true
 
 	if code := h.run("account", "add", "--email", "me@example.org"); code == 0 {
@@ -566,7 +570,7 @@ func TestAccountAddISPDBFlag(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newHarness(t)
 			fake := discovered()
-			h.cli.discoverer = fake
+			h.discover(fake)
 			h.answer = true
 
 			args := append([]string{"account", "add", "--email", "me@example.org"}, tt.args...)

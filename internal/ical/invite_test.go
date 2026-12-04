@@ -426,3 +426,22 @@ func TestStorableRepairsWhatTheEncoderWouldRefuse(t *testing.T) {
 		})
 	}
 }
+
+// A floating time in a CANCEL means the user's wall clock, as it does in the
+// stored event the cancellation is applied to.
+func TestCancelledFloatingOccurrenceIsFoundInTheStoredEvent(t *testing.T) {
+	amsterdam := location(t, "Europe/Amsterdam")
+	stored := calendarOf(t, []string{"DTSTART:20261110T090000", "DTEND:20261110T093000", "RRULE:FREQ=DAILY;COUNT=3"})
+	invite, err := ParseInvite(inviteOf("CANCEL", veventLines("series@example.org", "RECURRENCE-ID:20261111T090000", "DTSTART:20261111T090000")), amsterdam)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, ids, err := invite.CancelledOccurrences("series@example.org")
+	if err != nil || len(ids) != 1 {
+		t.Fatalf("ids = %v, err %v", ids, err)
+	}
+	if _, err := DeleteOccurrence([]byte(stored), ids[0], amsterdam, fixedNow); err != nil {
+		t.Errorf("delete %s: %v", ids[0], err)
+	}
+}

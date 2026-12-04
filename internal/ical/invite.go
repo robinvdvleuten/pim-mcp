@@ -31,6 +31,7 @@ type Invite struct {
 	Events []InviteEvent
 
 	cal *goical.Calendar
+	loc *time.Location // the user's zone, for floating times
 }
 
 // InviteEvent is one event in an invite: every component with the same UID.
@@ -58,7 +59,7 @@ func ParseInvite(data []byte, loc *time.Location) (*Invite, error) {
 	}
 
 	fillMissingUIDs(cal)
-	invite := &Invite{Method: method, cal: cal}
+	invite := &Invite{Method: method, cal: cal, loc: loc}
 	for _, s := range groupSeries(cal.Events()) {
 		event := InviteEvent{UID: s.uid, Sequence: seriesSequence(s)}
 		single := calendarOfSeries(cal, s)
@@ -232,8 +233,8 @@ func (i *Invite) MergeInto(stored []byte, uid string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	z := newZones(cal, time.UTC)
-	incoming := newZones(i.cal, time.UTC)
+	z := newZones(cal, i.loc)
+	incoming := newZones(i.cal, i.loc)
 	for _, override := range s.overrides {
 		id, _, err := recurrenceID(incoming, override)
 		if err != nil {
@@ -264,7 +265,7 @@ func (i *Invite) CancelledOccurrences(uid string) (bool, []string, error) {
 	if len(s.masters) > 0 {
 		return true, nil, nil
 	}
-	z := newZones(i.cal, time.UTC)
+	z := newZones(i.cal, i.loc)
 	ids := make([]string, 0, len(s.overrides))
 	for _, override := range s.overrides {
 		id, isDate, err := recurrenceID(z, override)

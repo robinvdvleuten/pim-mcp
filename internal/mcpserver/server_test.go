@@ -180,7 +180,7 @@ func TestMailSearchRefusesBadInputWithoutConnecting(t *testing.T) {
 	for name, args := range tests {
 		t.Run(name, func(t *testing.T) {
 			var dials int
-			session := connect(t, New(Options{Version: "test", DialMail: func(context.Context, string) (*mail.Client, error) {
+			session := connect(t, New(Options{Version: "test", Accounts: testAccounts, DialMail: func(context.Context, account.Account) (*mail.Client, error) {
 				dials++
 				return nil, errors.New("must not connect")
 			}}))
@@ -198,7 +198,7 @@ func TestMailSearchRefusesBadInputWithoutConnecting(t *testing.T) {
 }
 
 func TestMailToolsReportConnectionFailure(t *testing.T) {
-	session := connect(t, New(Options{Version: "test", DialMail: func(context.Context, string) (*mail.Client, error) {
+	session := connect(t, New(Options{Version: "test", Accounts: testAccounts, DialMail: func(context.Context, account.Account) (*mail.Client, error) {
 		return nil, errors.New("no account configured")
 	}}))
 
@@ -228,7 +228,7 @@ func TestCalendarListEventsRefusesBadInputWithoutConnecting(t *testing.T) {
 			var requests int
 			server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests++ }))
 			t.Cleanup(server.Close)
-			session := connect(t, New(Options{Version: "test", DialCalendar: func(string) (*calendar.Client, error) {
+			session := connect(t, New(Options{Version: "test", Accounts: testAccounts, DialCalendar: func(account.Account) (*calendar.Client, error) {
 				return calendar.New(calendar.Config{URL: server.URL})
 			}}))
 
@@ -386,7 +386,7 @@ func TestCreateEventInputs(t *testing.T) {
 				w.WriteHeader(http.StatusCreated)
 			}))
 			t.Cleanup(server.Close)
-			session := connect(t, New(Options{Version: "test", Zone: time.UTC, DialCalendar: func(string) (*calendar.Client, error) {
+			session := connect(t, New(Options{Version: "test", Accounts: testAccounts, Zone: time.UTC, DialCalendar: func(account.Account) (*calendar.Client, error) {
 				return calendar.New(calendar.Config{URL: server.URL})
 			}}))
 
@@ -549,14 +549,6 @@ func TestSearchCriteriaUseTheUsersZone(t *testing.T) {
 	}
 	if !criteria.Since.Equal(time.Date(2026, 11, 5, 0, 0, 0, 0, zone)) || !criteria.Before.Equal(time.Date(2026, 11, 6, 0, 0, 0, 0, zone)) {
 		t.Errorf("since %v, before %v", criteria.Since, criteria.Before)
-	}
-}
-
-func TestServerWithoutAZoneDoesNotPanic(t *testing.T) {
-	s := newServer(Options{})
-
-	if s.zone() == nil {
-		t.Error("no zone")
 	}
 }
 

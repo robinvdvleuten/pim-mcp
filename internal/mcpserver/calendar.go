@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/ical"
 )
@@ -67,18 +68,20 @@ func (s *Server) registerCalendar() {
 	}, s.calendarDeleteEvent)
 }
 
-// calendarClient returns the client of the account asked for, and a context
-// that bounds the tool call.
 func (s *Server) calendarClient(ctx context.Context, requested string) (*calendar.Client, context.Context, context.CancelFunc, error) {
+	a, err := s.resolve(requested)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return s.calendarClientOf(ctx, a)
+}
+
+func (s *Server) calendarClientOf(ctx context.Context, a account.Account) (*calendar.Client, context.Context, context.CancelFunc, error) {
 	dial := s.options.DialCalendar
 	if dial == nil {
 		return nil, nil, nil, errors.New("calendars are not available")
 	}
-	email, err := s.resolve(requested)
-	if err != nil {
-		return nil, nil, nil, err
-	}
-	client, err := dial(email)
+	client, err := dial(a)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -143,11 +146,11 @@ func listedEvents(list calendar.EventList) EventsOutput {
 }
 
 func (s *Server) calendarListEvents(ctx context.Context, _ *mcp.CallToolRequest, in EventsInput) (*mcp.CallToolResult, EventsOutput, error) {
-	start, err := parseMoment("start", in.Start, s.zone())
+	start, err := parseMoment("start", in.Start, s.options.Zone)
 	if err != nil {
 		return nil, EventsOutput{}, err
 	}
-	end, err := parseMoment("end", in.End, s.zone())
+	end, err := parseMoment("end", in.End, s.options.Zone)
 	if err != nil {
 		return nil, EventsOutput{}, err
 	}
@@ -164,11 +167,11 @@ func (s *Server) calendarListEvents(ctx context.Context, _ *mcp.CallToolRequest,
 }
 
 func (s *Server) calendarFreeBusy(ctx context.Context, _ *mcp.CallToolRequest, in EventsInput) (*mcp.CallToolResult, calendar.FreeBusy, error) {
-	start, err := parseMoment("start", in.Start, s.zone())
+	start, err := parseMoment("start", in.Start, s.options.Zone)
 	if err != nil {
 		return nil, calendar.FreeBusy{}, err
 	}
-	end, err := parseMoment("end", in.End, s.zone())
+	end, err := parseMoment("end", in.End, s.options.Zone)
 	if err != nil {
 		return nil, calendar.FreeBusy{}, err
 	}

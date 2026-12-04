@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
 )
 
@@ -67,17 +68,21 @@ func (s *Server) registerMail() {
 // account asked for. IMAP keeps a selected folder per connection, so sharing one
 // would let parallel calls interfere.
 func (s *Server) withMail(ctx context.Context, requested string, use func(context.Context, *mail.Client) error) error {
+	a, err := s.resolve(requested)
+	if err != nil {
+		return err
+	}
+	return s.withMailOf(ctx, a, use)
+}
+
+func (s *Server) withMailOf(ctx context.Context, a account.Account, use func(context.Context, *mail.Client) error) error {
 	dial := s.options.DialMail
 	if dial == nil {
 		return errors.New("mail is not available")
 	}
-	email, err := s.resolve(requested)
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithTimeout(ctx, mailTimeout)
 	defer cancel()
-	client, err := dial(ctx, email)
+	client, err := dial(ctx, a)
 	if err != nil {
 		return err
 	}
@@ -99,7 +104,7 @@ func (s *Server) mailListFolders(ctx context.Context, _ *mcp.CallToolRequest, in
 }
 
 func (s *Server) mailSearch(ctx context.Context, _ *mcp.CallToolRequest, in SearchInput) (*mcp.CallToolResult, SearchResult, error) {
-	criteria, err := in.criteria(s.zone())
+	criteria, err := in.criteria(s.options.Zone)
 	if err != nil {
 		return nil, SearchResult{}, err
 	}

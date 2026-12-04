@@ -201,30 +201,43 @@ func parseTools(value string) ([]string, error) {
 	return names, nil
 }
 
+// loadAccounts reads the accounts for the server, and forgets the calendar
+// clients of accounts that are gone, so the cache can't grow without bound.
 func (c *cli) loadAccounts() ([]account.Account, error) {
 	if c.store == nil {
 		return nil, errNoConfigDir
 	}
-	return c.store.List()
+	accounts, err := c.store.List()
+	if err != nil {
+		return nil, err
+	}
+	c.calendarMu.Lock()
+	defer c.calendarMu.Unlock()
+	for key := range c.calendarClients {
+		if !slices.Contains(account.Emails(accounts), key) {
+			delete(c.calendarClients, key)
+		}
+	}
+	return accounts, nil
 }
 
-// dialMail connects to the mail server of the account with that email address,
-// with that account's username and password and no other's.
-func (c *cli) dialMail(ctx context.Context, email string) (*mail.Client, error) {
-	a, password, _, err := c.credentials(email)
+// dialMail connects to the mail server of an account, with that account's
+// username and password and no other's.
+func (c *cli) dialMail(ctx context.Context, a account.Account) (*mail.Client, error) {
+	password, _, err := c.store.Password(a.Email)
 	if err != nil {
 		return nil, err
 	}
 	return c.dialIMAP(ctx, mailConfig(&a, password))
 }
 
-// dialCalendar reads the accounts and the password on every call, as either may
-// change while the server runs. An account's client is only reused while they
-// produce the same config for it, so its connections and its calendar home are
-// kept across calls. The clients are kept per email address, so one account is
-// never handed another's, whatever their config has in common.
-func (c *cli) dialCalendar(email string) (*calendar.Client, error) {
-	a, password, accounts, err := c.credentials(email)
+// dialCalendar reads the password on every call, as it may change while the
+// server runs, and so may the account it is given. An account's client is only
+// reused while they produce the same config for it, so its connections and its
+// calendar home are kept across calls. The clients are kept per email address,
+// so one account is never handed another's, whatever their config has in common.
+func (c *cli) dialCalendar(a account.Account) (*calendar.Client, error) {
+	password, _, err := c.store.Password(a.Email)
 	if err != nil {
 		return nil, err
 	}
@@ -232,12 +245,6 @@ func (c *cli) dialCalendar(email string) (*calendar.Client, error) {
 
 	c.calendarMu.Lock()
 	defer c.calendarMu.Unlock()
-	// Forget removed accounts, so the map can't grow without bound.
-	for key := range c.calendarClients {
-		if !slices.Contains(account.Emails(accounts), key) {
-			delete(c.calendarClients, key)
-		}
-	}
 	if kept, ok := c.calendarClients[a.Email]; ok && kept.config == config {
 		return kept.client, nil
 	}
@@ -250,24 +257,6 @@ func (c *cli) dialCalendar(email string) (*calendar.Client, error) {
 	}
 	c.calendarClients[a.Email] = cachedCalendar{config: config, client: client}
 	return client, nil
-}
-
-// credentials finds the account with that email address (the default for an
-// empty one) and its password. It also returns every account.
-func (c *cli) credentials(email string) (account.Account, string, []account.Account, error) {
-	accounts, err := c.loadAccounts()
-	if err != nil {
-		return account.Account{}, "", nil, err
-	}
-	a, err := account.Select(accounts, email)
-	if err != nil {
-		return account.Account{}, "", nil, err
-	}
-	password, _, err := c.store.Password(a.Email)
-	if err != nil {
-		return account.Account{}, "", nil, err
-	}
-	return a, password, accounts, nil
 }
 
 // readOnlyFromEnv refuses a value it can't read, rather than guess which way

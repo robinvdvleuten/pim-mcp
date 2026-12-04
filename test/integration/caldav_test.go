@@ -17,6 +17,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mcpserver"
 )
@@ -230,8 +231,9 @@ func assertSummary(ctx context.Context, t *testing.T, c *calendar.Client, path, 
 func calendarSession(t *testing.T, s caldavServer) *mcp.ClientSession {
 	t.Helper()
 	server := mcpserver.New(mcpserver.Options{
-		Version: "test",
-		DialCalendar: func(string) (*calendar.Client, error) {
+		Version:  "test",
+		Accounts: oneAccount,
+		DialCalendar: func(account.Account) (*calendar.Client, error) {
 			return calendar.New(calendar.Config{URL: s.url, Username: caldavUser, Password: caldavPassword})
 		},
 	})

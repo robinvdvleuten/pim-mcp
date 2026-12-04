@@ -17,17 +17,25 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
 	"github.com/robinvdvleuten/pim-mcp/internal/mcpserver"
 )
+
+// oneAccount is the account list of a server whose dial functions don't look
+// at the account.
+func oneAccount() ([]account.Account, error) {
+	return []account.Account{{Email: "me@example.org"}}, nil
+}
 
 // mailSession is a real MCP client talking to the server's tools, which log in
 // to Dovecot as user.
 func mailSession(t *testing.T, user string) *mcp.ClientSession {
 	t.Helper()
 	server := mcpserver.New(mcpserver.Options{
-		Version: "test",
-		DialMail: func(ctx context.Context, _ string) (*mail.Client, error) {
+		Version:  "test",
+		Accounts: oneAccount,
+		DialMail: func(ctx context.Context, _ account.Account) (*mail.Client, error) {
 			return mail.Dial(ctx, dovecotConfig(user))
 		},
 	})

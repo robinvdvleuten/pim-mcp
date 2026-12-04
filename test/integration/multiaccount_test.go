@@ -43,13 +43,13 @@ func twoAccountSession(t *testing.T) (*mcp.ClientSession, [2]caldavServer, [2]st
 	server := mcpserver.New(mcpserver.Options{
 		Version:  "test",
 		Accounts: func() ([]account.Account, error) { return accounts, nil },
-		DialMail: func(context.Context, string) (*mail.Client, error) {
+		DialMail: func(context.Context, account.Account) (*mail.Client, error) {
 			return nil, errors.New("mail is not part of this test")
 		},
-		DialCalendar: func(email string) (*calendar.Client, error) {
-			s, ok := byEmail[email]
+		DialCalendar: func(a account.Account) (*calendar.Client, error) {
+			s, ok := byEmail[a.Email]
 			if !ok {
-				return nil, errors.New("no server for " + email)
+				return nil, errors.New("no server for " + a.Email)
 			}
 			return calendar.New(calendar.Config{URL: s.url, Username: caldavUser, Password: caldavPassword})
 		},

@@ -16,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/importer"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
@@ -26,12 +27,13 @@ import (
 func importSession(t *testing.T, user string, s caldavServer) *mcp.ClientSession {
 	t.Helper()
 	server := mcpserver.New(mcpserver.Options{
-		Version: "test",
-		Zone:    time.UTC,
-		DialMail: func(ctx context.Context, _ string) (*mail.Client, error) {
+		Version:  "test",
+		Zone:     time.UTC,
+		Accounts: oneAccount,
+		DialMail: func(ctx context.Context, _ account.Account) (*mail.Client, error) {
 			return mail.Dial(ctx, dovecotConfig(user))
 		},
-		DialCalendar: func(string) (*calendar.Client, error) {
+		DialCalendar: func(account.Account) (*calendar.Client, error) {
 			return calendar.New(calendar.Config{URL: s.url, Username: caldavUser, Password: caldavPassword})
 		},
 	})

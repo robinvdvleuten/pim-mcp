@@ -28,13 +28,12 @@ type Options struct {
 	Accounts func() ([]account.Account, error)
 	// ReadOnly keeps the server from changing anything.
 	ReadOnly bool
-	// DialMail opens a logged-in mail connection to one account's
-	// server, for one tool call. It gets the email address of an account that
-	// Accounts returned.
-	DialMail func(ctx context.Context, email string) (*mail.Client, error)
-	// DialCalendar returns a calendar client for one account, for one
-	// tool call.
-	DialCalendar func(email string) (*calendar.Client, error)
+	// DialMail opens a logged-in mail connection to the server of an account
+	// that Accounts returned, for one tool call.
+	DialMail func(ctx context.Context, a account.Account) (*mail.Client, error)
+	// DialCalendar returns a calendar client for an account that Accounts
+	// returned, for one tool call.
+	DialCalendar func(a account.Account) (*calendar.Client, error)
 
 	// Tools narrows the tools to these names, if set. Read-only mode still applies.
 	Tools []string
@@ -55,13 +54,13 @@ type Server struct {
 
 // New returns the MCP server.
 func New(options Options) *mcp.Server {
-	if options.Zone == nil {
-		options.Zone = ical.LocalZone()
-	}
 	return newServer(options).mcp
 }
 
 func newServer(options Options) *Server {
+	if options.Zone == nil {
+		options.Zone = ical.LocalZone()
+	}
 	s := &Server{
 		options: options,
 		mcp: mcp.NewServer(&mcp.Implementation{Name: "pim-mcp", Version: options.Version},
@@ -81,15 +80,6 @@ func newServer(options Options) *Server {
 		s.mcp.AddReceivingMiddleware(logRequests(options.Logger))
 	}
 	return s
-}
-
-// zone is the user's zone. The nil case only arises for a server built without
-// New, which serves no calls.
-func (s *Server) zone() *time.Location {
-	if s.options.Zone == nil {
-		return time.Local
-	}
-	return s.options.Zone
 }
 
 // instructions tells the agent how to use the tools as a whole. It names no

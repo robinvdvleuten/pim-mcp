@@ -386,9 +386,9 @@ func TestDialMailUsesOnlyTheNamedAccountsDetails(t *testing.T) {
 		return nil, errors.New("stop")
 	}
 
-	_, _ = c.dialMail(context.Background(), "me@work.example")
-	_, _ = c.dialMail(context.Background(), "")
-	_, _ = c.dialMail(context.Background(), "ME@EXAMPLE.ORG")
+	_, _ = c.dialMail(context.Background(), accountFor(t, c, "me@work.example"))
+	_, _ = c.dialMail(context.Background(), accountFor(t, c, ""))
+	_, _ = c.dialMail(context.Background(), accountFor(t, c, "ME@EXAMPLE.ORG"))
 
 	want := []mail.Config{
 		{Addr: "mail.work.example:993", Security: transport.SecurityStartTLS, Username: "work-me", Password: "second-password"},
@@ -400,20 +400,6 @@ func TestDialMailUsesOnlyTheNamedAccountsDetails(t *testing.T) {
 	}
 }
 
-func TestDialMailForAnUnknownAccountSendsNothing(t *testing.T) {
-	c := dialTwoAccounts(t, false)
-	c.dialIMAP = func(context.Context, mail.Config) (*mail.Client, error) {
-		t.Error("dialed for an unknown account")
-		return nil, errors.New("stop")
-	}
-
-	_, err := c.dialMail(context.Background(), "nobody@example.org")
-
-	if err == nil || !strings.Contains(err.Error(), "me@example.org, me@work.example") {
-		t.Errorf("err = %v", err)
-	}
-}
-
 func TestDialRefusesTheEnvironmentPasswordWithSeveralAccounts(t *testing.T) {
 	c := dialTwoAccounts(t, false)
 	t.Setenv(account.PasswordEnv, "from-env")
@@ -422,9 +408,9 @@ func TestDialRefusesTheEnvironmentPasswordWithSeveralAccounts(t *testing.T) {
 		return nil, errors.New("stop")
 	}
 
-	_, mailErr := c.dialMail(context.Background(), "me@work.example")
-	_, calErr := c.dialCalendar("me@example.org")
-	_, defaultErr := c.dialCalendar("")
+	_, mailErr := c.dialMail(context.Background(), accountFor(t, c, "me@work.example"))
+	_, calErr := c.dialCalendar(accountFor(t, c, "me@example.org"))
+	_, defaultErr := c.dialCalendar(accountFor(t, c, ""))
 
 	for _, err := range []error{mailErr, calErr, defaultErr} {
 		if !errors.Is(err, account.ErrEnvSeveralAccounts) {
@@ -436,11 +422,11 @@ func TestDialRefusesTheEnvironmentPasswordWithSeveralAccounts(t *testing.T) {
 func TestDialCalendarBuildsEachClientFromItsOwnAccount(t *testing.T) {
 	c := dialTwoAccounts(t, false)
 
-	first, err := c.dialCalendar("me@example.org")
+	first, err := c.dialCalendar(accountFor(t, c, "me@example.org"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := c.dialCalendar("me@work.example")
+	second, err := c.dialCalendar(accountFor(t, c, "me@work.example"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,11 +449,11 @@ func TestDialCalendarNeverReturnsAnotherEmailsClientEvenWithTheSameURLAndUsernam
 		t.Fatal(err)
 	}
 
-	first, err := c.dialCalendar("me@example.org")
+	first, err := c.dialCalendar(accountFor(t, c, "me@example.org"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := c.dialCalendar("me@work.example")
+	second, err := c.dialCalendar(accountFor(t, c, "me@work.example"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -478,41 +464,24 @@ func TestDialCalendarNeverReturnsAnotherEmailsClientEvenWithTheSameURLAndUsernam
 	if first == second {
 		t.Error("a cached client was returned for another email")
 	}
-	if again, _ := c.dialCalendar("me@example.org"); again != first {
+	if again, _ := c.dialCalendar(accountFor(t, c, "me@example.org")); again != first {
 		t.Error("the first account lost its client")
-	}
-}
-
-func TestDialCalendarDefaultIsTheFirstAccount(t *testing.T) {
-	c := dialTwoAccounts(t, false)
-
-	byDefault, err := c.dialCalendar("")
-	if err != nil {
-		t.Fatal(err)
-	}
-	named, err := c.dialCalendar("me@example.org")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if byDefault != named {
-		t.Error("the default isn't the first account")
 	}
 }
 
 func TestDialCalendarForgetsRemovedAccounts(t *testing.T) {
 	c := dialTwoAccounts(t, false)
-	if _, err := c.dialCalendar("me@example.org"); err != nil {
+	if _, err := c.dialCalendar(accountFor(t, c, "me@example.org")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.dialCalendar("me@work.example"); err != nil {
+	if _, err := c.dialCalendar(accountFor(t, c, "me@work.example")); err != nil {
 		t.Fatal(err)
 	}
 
 	if _, err := c.store.Remove("me@example.org"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.dialCalendar("me@work.example"); err != nil {
+	if _, err := c.loadAccounts(); err != nil {
 		t.Fatal(err)
 	}
 
@@ -527,10 +496,10 @@ func TestDialCalendarKeychainEntriesAreOnePerEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := c.dialCalendar("me@example.org"); !errors.Is(err, account.ErrNoPassword) {
+	if _, err := c.dialCalendar(accountFor(t, c, "me@example.org")); !errors.Is(err, account.ErrNoPassword) {
 		t.Errorf("first account: err = %v, want no password, not the other's", err)
 	}
-	if _, err := c.dialCalendar("me@work.example"); err != nil {
+	if _, err := c.dialCalendar(accountFor(t, c, "me@work.example")); err != nil {
 		t.Errorf("second account: %v", err)
 	}
 }

@@ -36,37 +36,22 @@ type AccountInfo struct {
 	Accounts []AccountEntry `json:"accounts"`
 }
 
-// errNoAccounts is for a server built without any way to find accounts.
-var errNoAccounts = errors.New("accounts are not available")
-
-// accounts returns the configured accounts.
 func (s *Server) accounts() ([]account.Account, error) {
 	if s.options.Accounts == nil {
-		return nil, errNoAccounts
+		return nil, errors.New("accounts are not available")
 	}
 	return s.options.Accounts()
 }
 
-// resolve turns the account argument into the configured email address to dial:
-// the default for an empty one, an error that lists the addresses for an unknown
-// one. This is the only place an agent's choice of account is checked.
-func (s *Server) resolve(requested string) (string, error) {
-	if s.options.Accounts == nil {
-		// A server built around one fixed connection has nothing to choose from.
-		if requested != "" {
-			return "", errNoAccounts
-		}
-		return "", nil
-	}
-	accounts, err := s.options.Accounts()
+// resolve turns the account argument into the configured account to dial: the
+// default for an empty one, an error that lists the addresses for an unknown
+// one.
+func (s *Server) resolve(requested string) (account.Account, error) {
+	accounts, err := s.accounts()
 	if err != nil {
-		return "", err
+		return account.Account{}, err
 	}
-	chosen, err := account.Select(accounts, requested)
-	if err != nil {
-		return "", err
-	}
-	return chosen.Email, nil
+	return account.Select(accounts, requested)
 }
 
 func (s *Server) accountInfo(_ context.Context, _ *mcp.CallToolRequest, in AccountArg) (*mcp.CallToolResult, AccountInfo, error) {
@@ -89,7 +74,7 @@ func (s *Server) accountInfo(_ context.Context, _ *mcp.CallToolRequest, in Accou
 		IMAPSecurity: string(a.IMAP.Security),
 		CalDAVURL:    a.CalDAV.URL,
 		ReadOnly:     s.options.ReadOnly,
-		Timezone:     ical.ZoneName(s.zone()),
+		Timezone:     ical.ZoneName(s.options.Zone),
 		Accounts:     entries,
 	}, nil
 }

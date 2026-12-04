@@ -47,16 +47,16 @@ func (d *dials) options() Options {
 		Version:  "test",
 		Zone:     time.UTC,
 		Accounts: twoAccounts,
-		DialMail: func(_ context.Context, email string) (*mail.Client, error) {
+		DialMail: func(_ context.Context, a account.Account) (*mail.Client, error) {
 			d.mu.Lock()
 			defer d.mu.Unlock()
-			d.mail = append(d.mail, email)
+			d.mail = append(d.mail, a.Email)
 			return nil, errors.New("stop after dialing")
 		},
-		DialCalendar: func(email string) (*calendar.Client, error) {
+		DialCalendar: func(a account.Account) (*calendar.Client, error) {
 			d.mu.Lock()
 			defer d.mu.Unlock()
-			d.calendar = append(d.calendar, email)
+			d.calendar = append(d.calendar, a.Email)
 			return calendar.New(calendar.Config{URL: "https://dav.example.org/"})
 		},
 	}
@@ -346,8 +346,8 @@ func TestCalendarIDOfAnotherAccountIsRefusedOutsideItsHome(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	options := Options{Version: "test", Zone: time.UTC, Accounts: twoAccounts,
-		DialMail: func(context.Context, string) (*mail.Client, error) { return nil, errors.New("no mail") },
-		DialCalendar: func(string) (*calendar.Client, error) {
+		DialMail: func(context.Context, account.Account) (*mail.Client, error) { return nil, errors.New("no mail") },
+		DialCalendar: func(account.Account) (*calendar.Client, error) {
 			return calendar.New(calendar.Config{URL: server.URL})
 		}}
 	session := connect(t, New(options))

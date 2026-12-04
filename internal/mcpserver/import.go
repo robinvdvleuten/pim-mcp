@@ -44,18 +44,18 @@ func (s *Server) importHandler(run importRun) mcp.ToolHandlerFor[ImportInput, im
 	return func(ctx context.Context, _ *mcp.CallToolRequest, in ImportInput) (*mcp.CallToolResult, importer.Result, error) {
 		// Resolved once, so the mail and the calendar come from the same account
 		// even if the default changes while the call runs.
-		email, err := s.resolve(in.Account)
+		a, err := s.resolve(in.Account)
 		if err != nil {
 			return nil, importer.Result{}, err
 		}
-		client, ctx, cancel, err := s.calendarClient(ctx, email)
+		client, ctx, cancel, err := s.calendarClientOf(ctx, a)
 		if err != nil {
 			return nil, importer.Result{}, err
 		}
 		defer cancel()
 
 		var result *importer.Result
-		err = s.withMail(ctx, email, func(ctx context.Context, messages *mail.Client) error {
+		err = s.withMailOf(ctx, a, func(ctx context.Context, messages *mail.Client) error {
 			var err error
 			result, err = run(ctx, messages, client, in.MessageID, in.CalendarID, s.options.Zone)
 			return err

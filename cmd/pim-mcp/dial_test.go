@@ -20,6 +20,20 @@ func dialTestCLI(t *testing.T, caldavURL string) *cli {
 	return &cli{store: store}
 }
 
+// accountFor reads an account the way the server does before it dials.
+func accountFor(t *testing.T, c *cli, email string) account.Account {
+	t.Helper()
+	accounts, err := c.store.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := account.Select(accounts, email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
 func saveDialAccount(t *testing.T, store *account.Store, caldavURL string) {
 	t.Helper()
 	err := store.Add(account.Account{
@@ -36,11 +50,11 @@ func saveDialAccount(t *testing.T, store *account.Store, caldavURL string) {
 func TestDialCalendarReusesTheClientWhileTheAccountIsUnchanged(t *testing.T) {
 	c := dialTestCLI(t, "https://dav.example.org/")
 
-	first, err := c.dialCalendar("")
+	first, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := c.dialCalendar("")
+	second, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +66,7 @@ func TestDialCalendarReusesTheClientWhileTheAccountIsUnchanged(t *testing.T) {
 
 func TestDialCalendarBuildsANewClientWhenTheAccountChanges(t *testing.T) {
 	c := dialTestCLI(t, "https://dav.example.org/")
-	first, err := c.dialCalendar("")
+	first, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +75,7 @@ func TestDialCalendarBuildsANewClientWhenTheAccountChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	saveDialAccount(t, c.store, "https://other.example.org/")
-	second, err := c.dialCalendar("")
+	second, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,13 +87,13 @@ func TestDialCalendarBuildsANewClientWhenTheAccountChanges(t *testing.T) {
 
 func TestDialCalendarBuildsANewClientWhenThePasswordChanges(t *testing.T) {
 	c := dialTestCLI(t, "https://dav.example.org/")
-	first, err := c.dialCalendar("")
+	first, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	t.Setenv(account.PasswordEnv, "second-password")
-	second, err := c.dialCalendar("")
+	second, err := c.dialCalendar(accountFor(t, c, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +106,7 @@ func TestDialCalendarBuildsANewClientWhenThePasswordChanges(t *testing.T) {
 func TestDialCalendarDoesNotKeepAClientForARefusedConfig(t *testing.T) {
 	c := dialTestCLI(t, "http://dav.example.org/") // Plain HTTP beyond loopback.
 
-	if _, err := c.dialCalendar(""); err == nil {
+	if _, err := c.dialCalendar(accountFor(t, c, "")); err == nil {
 		t.Fatal("dial succeeded")
 	}
 	if len(c.calendarClients) != 0 {
@@ -108,7 +122,7 @@ func TestDialCalendarIsSafeForConcurrentCalls(t *testing.T) {
 	for i := range clients {
 		wg.Go(func() {
 			var err error
-			if clients[i], err = c.dialCalendar(""); err != nil {
+			if clients[i], err = c.dialCalendar(accountFor(t, c, "")); err != nil {
 				t.Error(err)
 			}
 		})

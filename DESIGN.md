@@ -110,7 +110,7 @@ Each record has a decision, the reason for it, and its consequence. If you want 
 
 ## Import
 
-**Decision.** An invite is matched to a stored event by UID. For a request or publish, a higher `SEQUENCE` updates, an equal one is skipped as already imported, and a lower one is skipped as older. A cancellation is skipped when its `SEQUENCE` is lower than the stored one, or when the event isn't there. New events are stored at a path made from a hash of the UID. The plan is worked out again when the import runs, not taken from the preview.
+**Decision.** An invite is matched to a stored event by UID. For a request or publish, a higher `SEQUENCE` updates, an equal one is skipped as already imported, and a lower one is skipped as older. A cancellation is skipped when its `SEQUENCE` is lower than the stored one, or when the event isn't there. New events are stored at a path made from a hash of the UID, as every event pim-mcp creates is (`calendar.EventPath`). The plan is worked out again when the import runs, not taken from the preview.
 
 **Why.** RFC 5546 says a higher `SEQUENCE` is a newer version. A cancellation is sent for the version it cancels, so it doesn't need a higher one, but it shouldn't undo a change made later. UIDs come from strangers and can hold a slash or anything else, so they can't be used as file names. A preview is only a guess about a moment that has passed. Planning again at import time means importing twice changes nothing the second time, and a stored event that changed in between fails its precondition instead of being overwritten.
 

@@ -141,7 +141,7 @@ func (f *fakeCalDAV) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 // path is where the stored event lives.
-func (f *fakeCalDAV) path() string { return objectPath(testCalendar, testUID) }
+func (f *fakeCalDAV) path() string { return calendar.EventPath(testCalendar, testUID) }
 
 func (f *fakeCalDAV) stored() string {
 	f.mu.Lock()
@@ -752,23 +752,5 @@ func TestPreviewAndImportNeedACalendar(t *testing.T) {
 	}
 	if _, err := Import(t.Context(), nil, nil, "id", "", time.UTC); err == nil {
 		t.Error("Import accepted an empty calendar_id")
-	}
-}
-
-func TestObjectPathCannotBeSteeredByTheUID(t *testing.T) {
-	for _, uid := range []string{"../../etc/passwd", "a/b", "x\ny", "https://evil.example/"} {
-		got := objectPath("/cal/work/", uid)
-
-		name, ok := strings.CutPrefix(got, "/cal/work/")
-		name, isICS := strings.CutSuffix(name, ".ics")
-		if !ok || !isICS || strings.Trim(name, "0123456789abcdef") != "" {
-			t.Errorf("objectPath(%q) = %q, want a hex name in the calendar", uid, got)
-		}
-	}
-	if objectPath("/cal/work", "u") != objectPath("/cal/work/", "u") {
-		t.Error("a trailing slash on the calendar changes the path")
-	}
-	if objectPath("/cal/work/", "a") == objectPath("/cal/work/", "b") {
-		t.Error("different UIDs share a path")
 	}
 }

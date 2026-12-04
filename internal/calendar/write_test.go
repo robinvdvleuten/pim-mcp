@@ -357,3 +357,21 @@ func TestCreateRecurringEventWithABadRuleSendsNothing(t *testing.T) {
 		t.Errorf("sent %d requests", requests)
 	}
 }
+
+func TestEventPathCannotBeSteeredByTheUID(t *testing.T) {
+	for _, uid := range []string{"../../etc/passwd", "a/b", "x\ny", "https://evil.example/"} {
+		got := EventPath("/cal/work/", uid)
+
+		name, ok := strings.CutPrefix(got, "/cal/work/")
+		name, isICS := strings.CutSuffix(name, ".ics")
+		if !ok || !isICS || strings.Trim(name, "0123456789abcdef") != "" {
+			t.Errorf("EventPath(%q) = %q, want a hex name in the calendar", uid, got)
+		}
+	}
+	if EventPath("/cal/work", "u") != EventPath("/cal/work/", "u") {
+		t.Error("a trailing slash on the calendar changes the path")
+	}
+	if EventPath("/cal/work/", "a") == EventPath("/cal/work/", "b") {
+		t.Error("different UIDs share a path")
+	}
+}

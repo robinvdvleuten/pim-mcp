@@ -3,11 +3,8 @@ package importer
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
@@ -157,7 +154,7 @@ func apply(ctx context.Context, calendars *calendar.Client, invite *ical.Invite,
 		if err != nil {
 			return false, err
 		}
-		event.EventID = objectPath(calendarID, event.UID)
+		event.EventID = calendar.EventPath(calendarID, event.UID)
 		event.ETag, err = calendars.Create(ctx, event.EventID, data)
 		return err == nil, err
 	case ActionUpdate:
@@ -226,13 +223,6 @@ func cancel(ctx context.Context, calendars *calendar.Client, invite *ical.Invite
 	}
 	event.ETag, err = calendars.Update(ctx, existing.Path, existing.ETag, data)
 	return gone(err == nil, err)
-}
-
-// objectPath hashes the UID, because it comes from a stranger and could hold
-// anything, such as a slash.
-func objectPath(calendarID, uid string) string {
-	sum := sha256.Sum256([]byte(uid))
-	return strings.TrimSuffix(calendarID, "/") + "/" + hex.EncodeToString(sum[:16]) + ".ics"
 }
 
 // planEvent works out what to do with one invite event. It also returns the

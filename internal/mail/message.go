@@ -56,7 +56,6 @@ type Part struct {
 // Message holds the headers and structure of a message, without its content.
 type Message struct {
 	ID          string    `json:"id"`
-	UID         uint32    `json:"-"`
 	Subject     string    `json:"subject"`
 	From        string    `json:"from"`
 	To          []string  `json:"to,omitempty"`
@@ -80,17 +79,9 @@ type Content struct {
 	BodyTruncated bool   `json:"body_truncated"`
 }
 
-// Message returns a message's headers and MIME structure. It refuses messages
-// over the size limit, which also bounds what reading their parts can cost.
-func (c *Client) Message(ctx context.Context, id string) (*Message, error) {
-	defer c.bind(ctx)()
-
-	message, _, err := c.message(ctx, id)
-	return message, err
-}
-
-// message is Message for callers that go on to read parts. They get the UID, so
-// they don't open and check the folder a second time.
+// message returns a message's headers and MIME structure, and the UID to read
+// its parts by. It refuses messages over the size limit, which also bounds what
+// reading their parts can cost.
 func (c *Client) message(ctx context.Context, id string) (*Message, imap.UID, error) {
 	uid, err := c.open(ctx, id)
 	if err != nil {
@@ -111,7 +102,6 @@ func (c *Client) message(ctx context.Context, id string) (*Message, imap.UID, er
 	parts := messageParts(buf.BodyStructure)
 	return &Message{
 		ID:          id,
-		UID:         uint32(uid),
 		Subject:     buf.Envelope.Subject,
 		From:        firstAddress(buf.Envelope.From),
 		To:          formatAddresses(buf.Envelope.To),
@@ -213,20 +203,9 @@ func (c *Client) calendarPartText(ctx context.Context, uid imap.UID, part Part) 
 	return []byte(bodyText(raw, part.charset)), nil
 }
 
-// PartContent returns the decoded bytes of a part from Message. Reading does
-// not mark the message as seen.
-func (c *Client) PartContent(ctx context.Context, id string, part Part) ([]byte, error) {
-	defer c.bind(ctx)()
-
-	uid, err := c.open(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	return c.partContent(ctx, uid, part)
-}
-
-// partContent fetches a part of the folder that open or message selected on
-// this connection, which is read-only and was checked against its UIDVALIDITY.
+// partContent fetches a part of the folder that message selected on this
+// connection, which is read-only and was checked against its UIDVALIDITY.
+// Reading does not mark the message as seen.
 func (c *Client) partContent(ctx context.Context, uid imap.UID, part Part) ([]byte, error) {
 	section := &imap.FetchItemBodySection{Part: part.section, Peek: true}
 	buf, err := c.fetchOne(ctx, uid, &imap.FetchOptions{BodySection: []*imap.FetchItemBodySection{section}})

@@ -305,20 +305,7 @@ func TestMailSearchLeavesMessagesUnseen(t *testing.T) {
 
 	callTool[mcpserver.SearchResult](t, session, "mail_search", map[string]any{"has_calendar": true})
 
-	c, err := mail.Dial(t.Context(), dovecotConfig(user))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = c.Close() })
-	found, err := c.Search(t.Context(), mail.Criteria{Folder: "INBOX", Limit: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	message, err := c.Message(t.Context(), found.Messages[0].ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := flags(t, user, message.UID); slices.Contains(got, imap.FlagSeen) {
+	if got := flags(t, user); slices.Contains(got, imap.FlagSeen) {
 		t.Errorf("flags = %v", got)
 	}
 }
@@ -381,7 +368,7 @@ func TestMessageIDStopsWorkingWhenFolderIsRecreated(t *testing.T) {
 		t.Fatalf("search: %+v, %v", found, err)
 	}
 	id := found.Messages[0].ID
-	if _, err := c.Message(t.Context(), id); err != nil {
+	if _, err := c.Read(t.Context(), id, ""); err != nil {
 		t.Fatalf("message before: %v", err)
 	}
 
@@ -394,7 +381,7 @@ func TestMessageIDStopsWorkingWhenFolderIsRecreated(t *testing.T) {
 	}
 	seedFolder(t, user, folder, plainMail("New message", "a@example.org", "b@example.org", "Mon, 02 Nov 2026 10:00:00 +0100", "x"))
 
-	_, err = c.Message(t.Context(), id)
+	_, err = c.Read(t.Context(), id, "")
 
 	if !errors.Is(err, mail.ErrStaleMessageID) {
 		t.Errorf("err = %v, want ErrStaleMessageID", err)
@@ -665,18 +652,9 @@ func TestMailGetLeavesMessageUnseen(t *testing.T) {
 	seed(t, user, richMail)
 	session := mailSession(t, user)
 
-	got := callTool[mail.Content](t, session, "mail_get", map[string]any{"id": firstMessageID(t, session)})
+	callTool[mail.Content](t, session, "mail_get", map[string]any{"id": firstMessageID(t, session)})
 
-	c, err := mail.Dial(t.Context(), dovecotConfig(user))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = c.Close() })
-	message, err := c.Message(t.Context(), got.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if flags := flags(t, user, message.UID); slices.Contains(flags, imap.FlagSeen) {
+	if flags := flags(t, user); slices.Contains(flags, imap.FlagSeen) {
 		t.Errorf("flags = %v", flags)
 	}
 }

@@ -74,7 +74,8 @@ func seedFolder(t *testing.T, user, folder, message string) {
 	}
 }
 
-func flags(t *testing.T, user string, uid uint32) []imap.Flag {
+// flags returns the flags of every message in the user's inbox.
+func flags(t *testing.T, user string) []imap.Flag {
 	t.Helper()
 	c, err := imapclient.DialInsecure(dovecotPlainAddr, nil)
 	if err != nil {
@@ -87,11 +88,17 @@ func flags(t *testing.T, user string, uid uint32) []imap.Flag {
 	if _, err := c.Select("INBOX", &imap.SelectOptions{ReadOnly: true}).Wait(); err != nil {
 		t.Fatalf("flags select: %v", err)
 	}
-	msgs, err := c.Fetch(imap.UIDSetNum(imap.UID(uid)), &imap.FetchOptions{Flags: true}).Collect()
-	if err != nil || len(msgs) != 1 {
+	var all imap.SeqSet
+	all.AddRange(1, 0)
+	msgs, err := c.Fetch(all, &imap.FetchOptions{Flags: true}).Collect()
+	if err != nil || len(msgs) == 0 {
 		t.Fatalf("flags fetch: %d messages, err %v", len(msgs), err)
 	}
-	return msgs[0].Flags
+	var flags []imap.Flag
+	for _, msg := range msgs {
+		flags = append(flags, msg.Flags...)
+	}
+	return flags
 }
 
 const multipartInvite = `From: Jan <jan@example.org>
@@ -152,9 +159,9 @@ func TestIMAPReadsCalendarPart(t *testing.T) {
 			}
 			id := found.Messages[0].ID
 
-			msg, err := c.Message(t.Context(), id)
+			msg, err := c.Read(t.Context(), id, "")
 			if err != nil {
-				t.Fatalf("message: %v", err)
+				t.Fatalf("read: %v", err)
 			}
 			i := slices.IndexFunc(msg.Parts, func(p mail.Part) bool { return p.MediaType == "text/calendar" })
 			if i < 0 {
@@ -165,15 +172,15 @@ func TestIMAPReadsCalendarPart(t *testing.T) {
 				t.Errorf("path = %q, want %q", part.Path, tt.wantPath)
 			}
 
-			content, err := c.PartContent(t.Context(), id, part)
+			content, err := c.CalendarPart(t.Context(), id)
 			if err != nil {
-				t.Fatalf("part content: %v", err)
+				t.Fatalf("calendar part: %v", err)
 			}
 			if got := string(content); got != icsBody {
 				t.Errorf("content = %q, want %q", got, icsBody)
 			}
 
-			if got := flags(t, user, msg.UID); slices.Contains(got, imap.FlagSeen) {
+			if got := flags(t, user); slices.Contains(got, imap.FlagSeen) {
 				t.Errorf("flags = %v: reading must not mark the message as seen", got)
 			}
 		})
@@ -253,14 +260,11 @@ func TestIMAPLiveAccount(t *testing.T) {
 	if len(found.Messages) == 0 {
 		t.Skip("no message to read")
 	}
-	msg, err := c.Message(t.Context(), found.Messages[0].ID)
+	msg, err := c.Read(t.Context(), found.Messages[0].ID, "")
 	if err != nil {
-		t.Fatalf("message: %v", err)
+		t.Fatalf("read: %v", err)
 	}
 	if len(msg.Parts) == 0 {
 		t.Fatal("message has no parts")
-	}
-	if _, err := c.PartContent(t.Context(), found.Messages[0].ID, msg.Parts[0]); err != nil {
-		t.Fatalf("part content: %v", err)
 	}
 }

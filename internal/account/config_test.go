@@ -21,24 +21,38 @@ func validAccount() Account {
 	}
 }
 
+// storeOf returns a store holding n accounts: me@example.org, then me@work.example.
+func storeOf(t *testing.T, n int) *Store {
+	t.Helper()
+	store := NewStore(t.TempDir())
+	for _, email := range []string{"me@example.org", "me@work.example"}[:n] {
+		a := validAccount()
+		a.Email = email
+		if err := store.Add(a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return store
+}
+
 func TestStoreRoundTrip(t *testing.T) {
 	store := NewStore(t.TempDir())
 
 	if err := store.Add(validAccount()); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-	got, err := store.Load()
+	got, err := store.List()
 	if err != nil {
-		t.Fatalf("load: %v", err)
+		t.Fatalf("list: %v", err)
 	}
 
-	if *got != validAccount() {
-		t.Errorf("got %+v, want %+v", *got, validAccount())
+	if len(got) != 1 || got[0] != validAccount() {
+		t.Errorf("got %+v, want %+v", got, validAccount())
 	}
 }
 
 func TestStoreLoadWithoutAccount(t *testing.T) {
-	_, err := NewStore(t.TempDir()).Load()
+	_, err := NewStore(t.TempDir()).List()
 
 	if !errors.Is(err, ErrNoAccount) {
 		t.Errorf("err = %v, want ErrNoAccount", err)
@@ -116,7 +130,7 @@ func TestStoreRemove(t *testing.T) {
 		t.Fatalf("remove: %v", err)
 	}
 
-	if _, err := store.Load(); !errors.Is(err, ErrNoAccount) {
+	if _, err := store.List(); !errors.Is(err, ErrNoAccount) {
 		t.Errorf("load after remove: err = %v, want ErrNoAccount", err)
 	}
 }
@@ -127,7 +141,7 @@ func TestStoreLoadRejectsCorruptFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, err := NewStore(dir).Load()
+	_, err := NewStore(dir).List()
 
 	if err == nil || errors.Is(err, ErrNoAccount) {
 		t.Errorf("err = %v, want a parse error", err)
@@ -214,7 +228,7 @@ func TestPasswordFromKeychain(t *testing.T) {
 		t.Fatalf("save: %v", err)
 	}
 
-	password, source, err := Password("me@example.org", 1)
+	password, source, err := storeOf(t, 1).Password("me@example.org")
 	if err != nil {
 		t.Fatalf("password: %v", err)
 	}
@@ -228,7 +242,7 @@ func TestPasswordEnvironmentWinsAndAvoidsKeychain(t *testing.T) {
 	keyring.MockInitWithError(errors.New("no keychain in this container"))
 	t.Setenv(PasswordEnv, "from-env")
 
-	password, source, err := Password("me@example.org", 1)
+	password, source, err := storeOf(t, 1).Password("me@example.org")
 	if err != nil {
 		t.Fatalf("password: %v", err)
 	}
@@ -242,7 +256,7 @@ func TestPasswordMissing(t *testing.T) {
 	keyring.MockInit()
 	t.Setenv(PasswordEnv, "")
 
-	_, _, err := Password("me@example.org", 1)
+	_, _, err := storeOf(t, 1).Password("me@example.org")
 
 	if !errors.Is(err, ErrNoPassword) {
 		t.Errorf("err = %v, want ErrNoPassword", err)
@@ -256,7 +270,7 @@ func TestPasswordKeychainFailureIsNotHidden(t *testing.T) {
 	keyring.MockInitWithError(errors.New("keychain locked"))
 	t.Setenv(PasswordEnv, "")
 
-	_, _, err := Password("me@example.org", 1)
+	_, _, err := storeOf(t, 1).Password("me@example.org")
 
 	if err == nil || !strings.Contains(err.Error(), "keychain locked") {
 		t.Errorf("err = %v, want the keychain's error", err)

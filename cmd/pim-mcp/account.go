@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"os"
 	"strings"
 	"time"
 
@@ -92,7 +91,7 @@ func (c *cli) accountAdd(ctx context.Context, args []string) int {
 		}
 	}
 	// The environment password must not become a second account's password.
-	if err := account.CheckEnvForNewAccount(len(existing)); err != nil {
+	if err := c.store.CheckEnvForNewAccount(); err != nil {
 		return c.fail(fmt.Errorf("can't add a second account: %w", err))
 	}
 
@@ -172,7 +171,7 @@ func (c *cli) discover(ctx context.Context, a *account.Account, useISPDB bool) (
 // storePassword asks for the password and puts it in the keychain, unless the
 // environment already supplies it. It reports whether it stored anything.
 func (c *cli) storePassword(email string) (bool, error) {
-	if os.Getenv(account.PasswordEnv) != "" {
+	if account.EnvPassword() != "" {
 		return false, nil
 	}
 	password, err := c.readPassword()
@@ -204,7 +203,7 @@ func (c *cli) accountShow() int {
 			_, _ = fmt.Fprintln(c.stdout)
 		}
 		_, err = fmt.Fprintf(c.stdout, "email:    %s%s\nusername: %s\nimap:     %s (%s)\ncaldav:   %s\npassword: %s\n",
-			a.Email, marker, a.Username, a.IMAP.Addr, a.IMAP.Security, a.CalDAV.URL, passwordStatus(a.Email, len(accounts)))
+			a.Email, marker, a.Username, a.IMAP.Addr, a.IMAP.Security, a.CalDAV.URL, c.passwordStatus(a.Email))
 		if err != nil {
 			return 1
 		}
@@ -213,15 +212,13 @@ func (c *cli) accountShow() int {
 }
 
 // passwordStatus describes where the password is, never what it is.
-func passwordStatus(email string, accounts int) string {
-	_, source, err := account.Password(email, accounts)
+func (c *cli) passwordStatus(email string) string {
+	_, source, err := c.store.Password(email)
 	switch {
 	case errors.Is(err, account.ErrNoPassword):
 		return "not found"
 	case err != nil:
 		return err.Error()
-	case source == account.SourceEnvironment:
-		return account.PasswordEnv
 	default:
 		return source
 	}
@@ -255,15 +252,15 @@ func (c *cli) accountTest(ctx context.Context, email string) int {
 			_, _ = fmt.Fprintf(c.stdout, "%s\n", a.Email)
 			indent = "  "
 		}
-		if c.testAccount(ctx, a, len(accounts), indent) != 0 {
+		if c.testAccount(ctx, a, indent) != 0 {
 			code = 1
 		}
 	}
 	return code
 }
 
-func (c *cli) testAccount(ctx context.Context, a account.Account, accounts int, indent string) int {
-	password, _, err := account.Password(a.Email, accounts)
+func (c *cli) testAccount(ctx context.Context, a account.Account, indent string) int {
+	password, _, err := c.store.Password(a.Email)
 	if err != nil {
 		if indent != "" {
 			err = fmt.Errorf("%s: %w", a.Email, err)

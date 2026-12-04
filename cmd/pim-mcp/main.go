@@ -282,7 +282,7 @@ func (c *cli) credentials(email string) (account.Account, string, []account.Acco
 	if err != nil {
 		return account.Account{}, "", nil, err
 	}
-	password, _, err := account.Password(a.Email, len(accounts))
+	password, _, err := c.store.Password(a.Email)
 	if err != nil {
 		return account.Account{}, "", nil, err
 	}

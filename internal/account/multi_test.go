@@ -41,9 +41,9 @@ func TestStoreAddAppendsSoTheFirstStaysTheDefault(t *testing.T) {
 	if got := strings.Join(emailsOf(t, store), ","); got != "me@example.org,me@work.example" {
 		t.Errorf("accounts = %s", got)
 	}
-	def, err := store.Load()
-	if err != nil || def.Email != "me@example.org" {
-		t.Errorf("default = %+v, err %v", def, err)
+	accounts, err := store.List()
+	if err != nil || accounts[0].Email != "me@example.org" {
+		t.Errorf("accounts = %+v, err %v", accounts, err)
 	}
 }
 
@@ -89,9 +89,9 @@ func TestStoreReadsAFileWrittenBeforeSeveralAccounts(t *testing.T) {
 	}
 	store := NewStore(dir)
 
-	got, err := store.Load()
-	if err != nil || *got != validAccount() {
-		t.Fatalf("load = %+v, err %v", got, err)
+	got, err := store.List()
+	if err != nil || len(got) != 1 || got[0] != validAccount() {
+		t.Fatalf("list = %+v, err %v", got, err)
 	}
 	// Writing the same single account back gives the same bytes.
 	if _, err := store.SetDefault("me@example.org"); err != nil {
@@ -123,9 +123,6 @@ func TestStoreRemoveTakesOneAccountAndKeepsTheOthers(t *testing.T) {
 
 	if got := emailsOf(t, store); len(got) != 1 || got[0] != "me@work.example" {
 		t.Errorf("accounts = %v", got)
-	}
-	if def, _ := store.Load(); def.Email != "me@work.example" {
-		t.Errorf("default = %s, want the one left", def.Email)
 	}
 	if _, err := store.Remove("me@work.example"); err != nil {
 		t.Fatal(err)
@@ -204,7 +201,7 @@ func TestPasswordFromTheEnvironmentIsRefusedWithSeveralAccounts(t *testing.T) {
 	}
 	t.Setenv(PasswordEnv, "from-env")
 
-	password, source, err := Password("me@example.org", 2)
+	password, source, err := storeOf(t, 2).Password("me@example.org")
 
 	if !errors.Is(err, ErrEnvSeveralAccounts) {
 		t.Errorf("err = %v, want ErrEnvSeveralAccounts", err)
@@ -223,7 +220,7 @@ func TestPasswordFromTheEnvironmentStillWorksWithOneAccount(t *testing.T) {
 	keyring.MockInit()
 	t.Setenv(PasswordEnv, "from-env")
 
-	password, source, err := Password("me@example.org", 1)
+	password, source, err := storeOf(t, 1).Password("me@example.org")
 
 	if err != nil || password != "from-env" || source != SourceEnvironment {
 		t.Errorf("got %q from %q, err %v", password, source, err)
@@ -237,7 +234,7 @@ func TestPasswordWithSeveralAccountsUsesTheKeychainWhenTheEnvironmentIsEmpty(t *
 	_ = SavePassword("me@work.example", "second")
 
 	for email, want := range map[string]string{"me@example.org": "first", "me@work.example": "second"} {
-		password, source, err := Password(email, 2)
+		password, source, err := storeOf(t, 2).Password(email)
 		if err != nil || password != want || source != SourceKeychain {
 			t.Errorf("%s: got %q from %q, err %v, want %q", email, password, source, err, want)
 		}
@@ -251,6 +248,7 @@ func TestCheckEnvForNewAccount(t *testing.T) {
 		existing int
 		refused  bool
 	}{
+		{"first account without the variable", "", 0, false},
 		{"first account with the variable", "x", 0, false},
 		{"second account with the variable", "x", 1, true},
 		{"second account without it", "", 1, false},
@@ -258,7 +256,7 @@ func TestCheckEnvForNewAccount(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv(PasswordEnv, tt.env)
-			if err := CheckEnvForNewAccount(tt.existing); (err != nil) != tt.refused {
+			if err := storeOf(t, tt.existing).CheckEnvForNewAccount(); (err != nil) != tt.refused {
 				t.Errorf("err = %v, refused = %v", err, tt.refused)
 			}
 		})
@@ -275,10 +273,10 @@ func TestKeychainEntriesAreKeptPerEmail(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, err := Password("me@example.org", 2); !errors.Is(err, ErrNoPassword) {
+	if _, _, err := storeOf(t, 2).Password("me@example.org"); !errors.Is(err, ErrNoPassword) {
 		t.Errorf("deleted entry: err = %v", err)
 	}
-	if password, _, err := Password("me@work.example", 2); err != nil || password != "second" {
+	if password, _, err := storeOf(t, 2).Password("me@work.example"); err != nil || password != "second" {
 		t.Errorf("the other entry: %q, err %v", password, err)
 	}
 }

@@ -39,10 +39,10 @@ func twoAccounts(t *testing.T) *harness {
 }
 
 func TestAccountAddKeepsEachPasswordUnderItsOwnEmail(t *testing.T) {
-	twoAccounts(t)
+	h := twoAccounts(t)
 
 	for email, want := range map[string]string{"me@example.org": "first-password", "me@work.example": "second-password"} {
-		got, _, err := account.Password(email, 2)
+		got, _, err := h.cli.store.Password(email)
 		if err != nil || got != want {
 			t.Errorf("%s: password %q, err %v, want %q", email, got, err, want)
 		}
@@ -71,7 +71,7 @@ func TestAccountAddRefusesADuplicateEmail(t *testing.T) {
 		t.Errorf("accounts = %+v, want the first one untouched", got)
 	}
 	// The existing account keeps its password.
-	if password, _, err := account.Password("me@example.org", 1); err != nil || password != testPassword {
+	if password, _, err := h.cli.store.Password("me@example.org"); err != nil || password != testPassword {
 		t.Errorf("password = %q, err %v", password, err)
 	}
 }
@@ -101,7 +101,7 @@ func TestAccountAddRefusesToGiveTheEnvironmentPasswordToASecondAccount(t *testin
 	}
 	// Nothing may be in the keychain for the refused account either.
 	t.Setenv(account.PasswordEnv, "")
-	if _, _, err := account.Password("me@work.example", 2); !errors.Is(err, account.ErrNoPassword) {
+	if _, _, err := h.cli.store.Password("me@work.example"); !errors.Is(err, account.ErrNoPassword) {
 		t.Errorf("keychain holds something for the refused account: err = %v", err)
 	}
 }
@@ -272,10 +272,10 @@ func TestAccountRemoveOneOfSeveral(t *testing.T) {
 	if len(got) != 1 || got[0].Email != "me@work.example" {
 		t.Errorf("accounts = %+v", got)
 	}
-	if _, _, err := account.Password("me@example.org", 1); !errors.Is(err, account.ErrNoPassword) {
+	if _, _, err := h.cli.store.Password("me@example.org"); !errors.Is(err, account.ErrNoPassword) {
 		t.Errorf("removed account's password: err = %v, want it gone", err)
 	}
-	if password, _, err := account.Password("me@work.example", 1); err != nil || password != "second-password" {
+	if password, _, err := h.cli.store.Password("me@work.example"); err != nil || password != "second-password" {
 		t.Errorf("the other password: %q, err %v, want it kept", password, err)
 	}
 	if !strings.Contains(h.stdout.String(), "Removed me@example.org.") || !strings.Contains(h.stdout.String(), "default account is now me@work.example") {
@@ -304,7 +304,7 @@ func TestAccountRemoveOnlyAccountDoesNotNeedAnEmail(t *testing.T) {
 	if code := h.run("account", "remove", "--email", "nobody@example.org"); code != 1 {
 		t.Errorf("a wrong address removed the only account: exit code = %d", code)
 	}
-	if _, err := h.cli.store.Load(); err != nil {
+	if _, err := h.cli.store.List(); err != nil {
 		t.Errorf("load: %v", err)
 	}
 }

@@ -113,10 +113,11 @@ func TestAccountAddSavesAccountAndPassword(t *testing.T) {
 		t.Fatalf("exit code = %d, stderr = %q", code, h.stderr.String())
 	}
 
-	got, err := h.cli.store.Load()
+	accounts, err := h.cli.store.List()
 	if err != nil {
-		t.Fatalf("load: %v", err)
+		t.Fatalf("list: %v", err)
 	}
+	got := &accounts[0]
 	want := account.Account{
 		Email:    "me@example.org",
 		Username: "me@example.org",
@@ -126,7 +127,7 @@ func TestAccountAddSavesAccountAndPassword(t *testing.T) {
 	if *got != want {
 		t.Errorf("account = %+v, want %+v", *got, want)
 	}
-	password, source, err := account.Password("me@example.org", 1)
+	password, source, err := h.cli.store.Password("me@example.org")
 	if err != nil || password != testPassword || source != account.SourceKeychain {
 		t.Errorf("password = %q from %q, err %v", password, source, err)
 	}
@@ -173,10 +174,11 @@ func TestAccountAddOptions(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", code, h.stderr.String())
 	}
-	got, err := h.cli.store.Load()
+	accounts, err := h.cli.store.List()
 	if err != nil {
-		t.Fatalf("load: %v", err)
+		t.Fatalf("list: %v", err)
 	}
+	got := &accounts[0]
 	if got.Username != "tester" || got.IMAP.Security != transport.SecurityNone {
 		t.Errorf("account = %+v", *got)
 	}
@@ -211,7 +213,7 @@ func TestAccountAddRefusals(t *testing.T) {
 			if h.prompts != 0 {
 				t.Errorf("prompted for a password before checking the input")
 			}
-			if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+			if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 				t.Errorf("load: err = %v, want no account saved", err)
 			}
 		})
@@ -243,7 +245,7 @@ func TestAccountAddEmptyPasswordIsRefused(t *testing.T) {
 	if code := h.run(addArgs...); code == 0 {
 		t.Fatal("add succeeded with an empty password")
 	}
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want no account saved", err)
 	}
 }
@@ -260,7 +262,7 @@ func TestAccountAddKeychainFailureSavesNothing(t *testing.T) {
 	if !strings.Contains(h.stderr.String(), account.PasswordEnv) {
 		t.Errorf("stderr = %q, want it to point at %s", h.stderr.String(), account.PasswordEnv)
 	}
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want no account saved", err)
 	}
 }
@@ -348,10 +350,10 @@ func TestAccountRemove(t *testing.T) {
 		t.Fatalf("exit code = %d, stderr = %q", code, h.stderr.String())
 	}
 
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want no account", err)
 	}
-	if _, _, err := account.Password("me@example.org", 1); !errors.Is(err, account.ErrNoPassword) {
+	if _, _, err := h.cli.store.Password("me@example.org"); !errors.Is(err, account.ErrNoPassword) {
 		t.Errorf("password: err = %v, want it gone", err)
 	}
 }
@@ -371,7 +373,7 @@ func TestAccountRemoveKeychainFailureIsReported(t *testing.T) {
 	if !strings.Contains(h.stderr.String(), "keychain locked") {
 		t.Errorf("stderr = %q", h.stderr.String())
 	}
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want the account removed anyway", err)
 	}
 }
@@ -447,10 +449,11 @@ func TestAccountAddDiscoversAndConfirmsBeforeAskingForThePassword(t *testing.T) 
 			t.Errorf("output %q doesn't mention %q", h.stdout.String(), want)
 		}
 	}
-	got, err := h.cli.store.Load()
+	accounts, err := h.cli.store.List()
 	if err != nil {
-		t.Fatalf("load: %v", err)
+		t.Fatalf("list: %v", err)
 	}
+	got := &accounts[0]
 	want := account.Account{
 		Email:    "me@example.org",
 		Username: "found-user",
@@ -475,7 +478,7 @@ func TestAccountAddDecliningSavesNothing(t *testing.T) {
 	if h.prompts != 0 {
 		t.Error("asked for the password after declining")
 	}
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want no account saved", err)
 	}
 }
@@ -491,7 +494,7 @@ func TestAccountAddConfirmFailureSavesNothing(t *testing.T) {
 	if !strings.Contains(h.stderr.String(), "--imap") {
 		t.Errorf("stderr = %q, want it to point at the flags", h.stderr.String())
 	}
-	if _, err := h.cli.store.Load(); !errors.Is(err, account.ErrNoAccount) {
+	if _, err := h.cli.store.List(); !errors.Is(err, account.ErrNoAccount) {
 		t.Errorf("load: err = %v, want no account saved", err)
 	}
 }
@@ -511,10 +514,11 @@ func TestAccountAddFlagsSkipDiscoveryForThatService(t *testing.T) {
 	if fake.calls != 1 {
 		t.Errorf("discovery calls = %d, want only CalDAV's", fake.calls)
 	}
-	got, err := h.cli.store.Load()
+	accounts, err := h.cli.store.List()
 	if err != nil {
-		t.Fatalf("load: %v", err)
+		t.Fatalf("list: %v", err)
 	}
+	got := &accounts[0]
 	if got.IMAP.Addr != "imap.flag.example.org:993" || got.CalDAV.URL != "https://dav.found.example.org/" || got.Username != "flag-user" {
 		t.Errorf("account = %+v", *got)
 	}

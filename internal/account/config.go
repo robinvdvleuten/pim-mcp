@@ -132,15 +132,6 @@ func (s *Store) List() ([]Account, error) {
 	return file.Accounts, nil
 }
 
-// Load returns the default account, or ErrNoAccount if there is none.
-func (s *Store) Load() (*Account, error) {
-	accounts, err := s.List()
-	if err != nil {
-		return nil, err
-	}
-	return &accounts[0], nil
-}
-
 // Emails lists the addresses of accounts, for messages that name them.
 func Emails(accounts []Account) []string {
 	emails := make([]string, len(accounts))

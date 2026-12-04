@@ -14,10 +14,10 @@ const PasswordEnv = "PIM_MCP_PASSWORD"
 
 const keyringService = "pim-mcp"
 
-// Where a password came from.
+// Where a password came from, as account show prints it.
 const (
 	SourceKeychain    = "keychain"
-	SourceEnvironment = "environment"
+	SourceEnvironment = PasswordEnv
 )
 
 // ErrNoPassword means neither the environment nor the keychain has a password.
@@ -27,29 +27,44 @@ var ErrNoPassword = fmt.Errorf("no password found, run: pim-mcp account add, or 
 // password, and with several accounts it would go to the servers of each.
 var ErrEnvSeveralAccounts = fmt.Errorf("%s holds one password, so it only works with a single account: unset it and use the keychain", PasswordEnv)
 
+// EnvPassword returns the password the environment supplies, if any.
+func EnvPassword() string {
+	return os.Getenv(PasswordEnv)
+}
+
 // CheckEnvForNewAccount refuses to let the environment password serve an
-// account that would be one of several. existing is how many accounts are
-// configured already.
-func CheckEnvForNewAccount(existing int) error {
-	if existing >= 1 && os.Getenv(PasswordEnv) != "" {
+// account that would be one of several.
+func (s *Store) CheckEnvForNewAccount() error {
+	if EnvPassword() == "" {
+		return nil
+	}
+	accounts, err := s.List()
+	if err != nil && !errors.Is(err, ErrNoAccount) {
+		return err
+	}
+	if len(accounts) >= 1 {
 		return ErrEnvSeveralAccounts
 	}
 	return nil
 }
 
-// Password returns the password for an account and where it came from. accounts
-// is how many accounts are configured. The environment wins when there is just
-// one, like it does over the config file, and it means the keychain isn't
-// touched where there is none. With several accounts the environment password
-// is never used, as it would be sent to the servers of every one of them, and
-// asking while it is set is an error rather than a quiet fallback to the
-// keychain.
-func Password(email string, accounts int) (password, source string, err error) {
-	if os.Getenv(PasswordEnv) != "" {
-		if accounts > 1 {
+// Password returns the password of the account with that email address, and
+// where it came from. The environment wins while one account is configured,
+// like it does over the config file, and then the keychain isn't touched,
+// which matters where there is none. With several accounts the environment
+// password is never used, as it would be sent to the servers of every one of
+// them, and asking while it is set is an error rather than a quiet fallback to
+// the keychain.
+func (s *Store) Password(email string) (password, source string, err error) {
+	if password := EnvPassword(); password != "" {
+		accounts, err := s.List()
+		if err != nil && !errors.Is(err, ErrNoAccount) {
+			return "", "", err
+		}
+		if len(accounts) > 1 {
 			return "", "", ErrEnvSeveralAccounts
 		}
-		return os.Getenv(PasswordEnv), SourceEnvironment, nil
+		return password, SourceEnvironment, nil
 	}
 	password, err = keyring.Get(keyringService, email)
 	if errors.Is(err, keyring.ErrNotFound) {

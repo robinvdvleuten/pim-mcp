@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/robinvdvleuten/pim-mcp/compare/v0.1.0...v0.1.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ical:** read an invite's floating times in the user's zone ([44042e5](https://github.com/robinvdvleuten/pim-mcp/commit/44042e5b3a6dec4052c4e3a32f838d578345a6a0))
+
 ## 0.1.0 (2026-11-12)
 
 

@@ -243,12 +243,8 @@ func (c *Client) FindByUID(ctx context.Context, calendarID, uid string) (*Object
 	if err := xml.EscapeText(&escaped, []byte(uid)); err != nil {
 		return nil, fmt.Errorf("escape UID: %w", err)
 	}
-	body := fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="%s" xmlns:c="%s">
-<d:prop><d:getetag/><c:calendar-data/></d:prop>
-<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">
-<c:prop-filter name="UID"><c:text-match collation="i;octet">%s</c:text-match></c:prop-filter>
-</c:comp-filter></c:comp-filter></c:filter></c:calendar-query>`, nsDAV, nsCalDAV, escaped.String())
-	responses, err := c.multistatus(ctx, "REPORT", calendarID, "1", body)
+	responses, err := c.reportEvents(ctx, calendarID,
+		`<c:prop-filter name="UID"><c:text-match collation="i;octet">`+escaped.String()+`</c:text-match></c:prop-filter>`)
 	if err != nil {
 		return nil, err
 	}

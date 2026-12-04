@@ -48,10 +48,18 @@ func CheckRange(start, end time.Time) error {
 	return nil
 }
 
-// Expand returns the occurrences that overlap [start, end), ordered by start.
-// Values without a zone of their own, such as all-day events, are read in loc:
-// the zone of the user who asked.
-func Expand(cal *goical.Calendar, start, end time.Time, loc *time.Location) ([]Occurrence, error) {
+// Expand returns the occurrences of the events in data that overlap [start,
+// end), ordered by start. Values without a zone of their own, such as all-day
+// events, are read in loc: the zone of the user who asked.
+func Expand(data []byte, start, end time.Time, loc *time.Location) ([]Occurrence, error) {
+	cal, err := parse(data)
+	if err != nil {
+		return nil, err
+	}
+	return expand(cal, start, end, loc)
+}
+
+func expand(cal *goical.Calendar, start, end time.Time, loc *time.Location) ([]Occurrence, error) {
 	if err := CheckRange(start, end); err != nil {
 		return nil, err
 	}
@@ -69,32 +77,36 @@ func Expand(cal *goical.Calendar, start, end time.Time, loc *time.Location) ([]O
 		}
 	}
 
-	slices.SortStableFunc(occurrences, func(a, b Occurrence) int {
-		if c := a.Start.Compare(b.Start); c != 0 {
-			return c
-		}
-		return strings.Compare(a.UID, b.UID)
-	})
+	slices.SortStableFunc(occurrences, CompareOccurrences)
 	return occurrences, nil
+}
+
+// CompareOccurrences orders occurrences by start, then by UID, so that the same
+// events are listed the same way whichever order they were stored in.
+func CompareOccurrences(a, b Occurrence) int {
+	if c := a.Start.Compare(b.Start); c != 0 {
+		return c
+	}
+	return strings.Compare(a.UID, b.UID)
 }
 
 // FirstOccurrence returns the earliest occurrence of the event stored in data, or
 // nil if it has none. Looking widens from a day to a year, because a tight range
 // can't hit the cap on occurrences while a year can.
 func FirstOccurrence(data []byte, loc *time.Location) (*Occurrence, error) {
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		return nil, err
 	}
 	z := newZones(cal, loc)
 	for _, s := range groupSeries(cal.Events()) {
-		for _, event := range append(slices.Clone(s.masters), s.overrides...) {
-			_, start, _, err := readEvent(z, event)
+		for _, event := range s.events() {
+			t, err := readTiming(z, event)
 			if err != nil {
 				return nil, err
 			}
 			for _, days := range []int{1, 366} {
-				occurrences, err := Expand(cal, start, start.AddDate(0, 0, days), loc)
+				occurrences, err := expand(cal, t.start, t.start.AddDate(0, 0, days), loc)
 				if err != nil {
 					return nil, err
 				}
@@ -137,6 +149,15 @@ func groupSeries(events []goical.Event) []*series {
 	return ordered
 }
 
+func (s *series) events() []*goical.Event {
+	return append(slices.Clone(s.masters), s.overrides...)
+}
+
+// repeats reports whether a master has instances besides its DTSTART.
+func repeats(event *goical.Event) bool {
+	return event.Props.Get(goical.PropRecurrenceRule) != nil || event.Props.Get(goical.PropRecurrenceDates) != nil
+}
+
 func (s *series) expand(z *zones, rangeStart, rangeEnd time.Time) ([]Occurrence, error) {
 	var occurrences []Occurrence
 
@@ -154,7 +175,7 @@ func (s *series) expand(z *zones, rangeStart, rangeEnd time.Time) ([]Occurrence,
 		if err != nil {
 			return nil, err
 		}
-		if template.Status == "cancelled" || !overlaps(start, length.end(start), rangeStart, rangeEnd) {
+		if template.Status == StatusCancelled || !overlaps(start, length.end(start), rangeStart, rangeEnd) {
 			continue
 		}
 		template.Recurring = true
@@ -193,7 +214,7 @@ func expandMaster(z *zones, event *goical.Event, overridden map[int64]bool, rang
 	if err != nil {
 		return nil, err
 	}
-	template.Recurring = rule != nil || len(extra) > 0
+	template.Recurring = repeats(event)
 
 	skip := map[int64]bool{}
 	for key := range overridden {
@@ -294,22 +315,38 @@ func instances(rule *rrule.RRule) func() (time.Time, bool, error) {
 
 // readEvent returns an event's shared fields, its start and its length.
 func readEvent(z *zones, event *goical.Event) (Occurrence, time.Time, span, error) {
-	template := eventTemplate(event)
-	prop := event.Props.Get(goical.PropDateTimeStart)
-	if prop == nil {
-		return Occurrence{}, time.Time{}, span{}, errors.New("no DTSTART")
-	}
-	start, isDate, err := z.dateTime(prop)
-	if err != nil {
-		return Occurrence{}, time.Time{}, span{}, fmt.Errorf("read DTSTART: %w", err)
-	}
-	length, err := readLength(z, event, start, isDate)
+	t, err := readTiming(z, event)
 	if err != nil {
 		return Occurrence{}, time.Time{}, span{}, err
 	}
-	template.AllDay = isDate
-	template.Timezone = ZoneName(start.Location())
-	return template, start, length, nil
+	template := eventTemplate(event)
+	template.AllDay = t.isDate
+	template.Timezone = ZoneName(t.start.Location())
+	return template, t.start, t.length, nil
+}
+
+// timing is when an event starts, as read and as written, and how long it lasts.
+type timing struct {
+	prop   *goical.Prop
+	start  time.Time
+	isDate bool
+	length span
+}
+
+func readTiming(z *zones, event *goical.Event) (timing, error) {
+	prop := event.Props.Get(goical.PropDateTimeStart)
+	if prop == nil {
+		return timing{}, errors.New("no DTSTART")
+	}
+	start, isDate, err := z.dateTime(prop)
+	if err != nil {
+		return timing{}, fmt.Errorf("read DTSTART: %w", err)
+	}
+	length, err := readLength(z, event, start, isDate)
+	if err != nil {
+		return timing{}, err
+	}
+	return timing{prop: prop, start: start, isDate: isDate, length: length}, nil
 }
 
 // readLength follows RFC 5545 3.8.5.3: DTEND gives every occurrence the same

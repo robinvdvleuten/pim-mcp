@@ -42,7 +42,7 @@ func FuzzParseInvite(f *testing.F) {
 			if err != nil {
 				continue
 			}
-			if _, err := Parse(stored); err != nil {
+			if _, err := parse(stored); err != nil {
 				t.Fatalf("storable form of %q does not parse: %v\n%s", event.UID, err, stored)
 			}
 		}
@@ -64,20 +64,20 @@ func FuzzExpand(f *testing.F) {
 	// case the limit allows. Anything slower got past the limit.
 	tenth := secondlyFrom(start.Add(-maxRuleSteps / 10 * time.Second))
 	budget := 100 * testtime.Fastest(func() {
-		cal, err := Parse(tenth)
+		cal, err := parse(tenth)
 		if err != nil {
 			f.Fatal(err)
 		}
-		_, _ = Expand(cal, start, end, loc)
+		_, _ = expand(cal, start, end, loc)
 	})
 
 	f.Fuzz(func(t *testing.T, data []byte) {
-		cal, err := Parse(data)
+		cal, err := parse(data)
 		if err != nil {
 			return
 		}
 		began := time.Now()
-		occurrences, err := Expand(cal, start, end, loc)
+		occurrences, err := expand(cal, start, end, loc)
 		if took := time.Since(began); took > budget {
 			t.Fatalf("Expand took %v, the budget is %v", took, budget)
 		}

@@ -221,11 +221,11 @@ func TestStorableMapsWindowsZones(t *testing.T) {
 			t.Errorf("%q is missing:\n%s", want, out)
 		}
 	}
-	cal, err := Parse([]byte(out))
+	cal, err := parse([]byte(out))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	got, err := Expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
+	got, err := expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
 	if err != nil {
 		t.Fatalf("expand: %v", err)
 	}
@@ -337,7 +337,7 @@ func TestCancelledOccurrences(t *testing.T) {
 func TestParseSaysWhenThereIsNoCalendar(t *testing.T) {
 	for name, data := range map[string]string{"empty": "", "only whitespace": "\r\n \r\n"} {
 		t.Run(name, func(t *testing.T) {
-			_, err := Parse([]byte(data))
+			_, err := parse([]byte(data))
 
 			if !errors.Is(err, ErrNoCalendarData) {
 				t.Errorf("err = %v, want ErrNoCalendarData", err)

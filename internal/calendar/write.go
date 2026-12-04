@@ -45,7 +45,7 @@ func storedEvent(data []byte, calendarID, eventID, etag string, fields ical.Even
 		// Dates count in the user's zone, whichever zone they were given in.
 		start, end = midnight(start, loc), midnight(end, loc)
 	}
-	occurrences, err := expandObject(string(data), start, end, loc)
+	occurrences, err := ical.Expand(data, start, end, loc)
 	if err != nil {
 		return nil, err
 	}

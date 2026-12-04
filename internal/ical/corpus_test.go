@@ -59,12 +59,12 @@ func TestCorpusExpands(t *testing.T) {
 	for _, tt := range corpus {
 		t.Run(tt.name, func(t *testing.T) {
 			data, want := readFixture(t, tt.name)
-			cal, err := Parse(data)
+			cal, err := parse(data)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			got, err := Expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
+			got, err := expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
 			if err != nil {
 				t.Fatalf("expand: %v", err)
 			}
@@ -95,11 +95,11 @@ func TestCorpusSurvivesBeingStored(t *testing.T) {
 				if strings.Contains(string(stored), "METHOD:") {
 					t.Errorf("METHOD left in:\n%s", stored)
 				}
-				cal, err := Parse(stored)
+				cal, err := parse(stored)
 				if err != nil {
 					t.Fatalf("parse stored %s: %v", stored, err)
 				}
-				occurrences, err := Expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
+				occurrences, err := expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
 				if err != nil {
 					t.Fatalf("expand stored: %v", err)
 				}

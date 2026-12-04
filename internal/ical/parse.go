@@ -33,11 +33,14 @@ type Occurrence struct {
 	Transparent bool `json:"-"`
 }
 
+// StatusCancelled is an Occurrence's Status when the organizer called it off.
+const StatusCancelled = "cancelled"
+
 // ErrNoCalendarData means the data ended before any calendar began.
 var ErrNoCalendarData = errors.New("parse iCalendar: there is no calendar in this data")
 
-// Parse decodes a single iCalendar object.
-func Parse(data []byte) (*goical.Calendar, error) {
+// parse decodes a single iCalendar object.
+func parse(data []byte) (*goical.Calendar, error) {
 	cal, err := goical.NewDecoder(bytes.NewReader(cleanLines(data))).Decode()
 	if errors.Is(err, io.EOF) {
 		return nil, ErrNoCalendarData

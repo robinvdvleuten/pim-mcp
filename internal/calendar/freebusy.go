@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/robinvdvleuten/pim-mcp/internal/ical"
 )
 
 // Interval is a span of time. It is comparable, with ==, only when both of its
@@ -30,7 +32,7 @@ func (c *Client) FreeBusy(ctx context.Context, calendarIDs []string, start, end 
 	}
 	var busy []Interval
 	for _, event := range list.Events {
-		if event.Transparent || event.Status == "cancelled" || !event.End.After(event.Start) {
+		if event.Transparent || event.Status == ical.StatusCancelled || !event.End.After(event.Start) {
 			continue
 		}
 		busy = append(busy, Interval{Start: laterOf(event.Start, start).In(loc), End: earlierOf(event.End, end).In(loc)})

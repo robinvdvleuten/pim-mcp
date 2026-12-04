@@ -51,12 +51,12 @@ func TestExpandTimezoneGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cal, err := Parse(data)
+			cal, err := parse(data)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			occurrences, err := Expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
+			occurrences, err := expand(cal, date(t, tt.start), date(t, tt.end), location(t, tt.user))
 			if err != nil {
 				t.Fatalf("expand: %v", err)
 			}
@@ -74,11 +74,11 @@ func TestExpandTimezoneGolden(t *testing.T) {
 
 func expandLines(t *testing.T, loc *time.Location, start, end string, lines ...string) []Occurrence {
 	t.Helper()
-	cal, err := Parse([]byte(parseEvent(t, lines...)))
+	cal, err := parse([]byte(parseEvent(t, lines...)))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
-	got, err := Expand(cal, date(t, start), date(t, end), loc)
+	got, err := expand(cal, date(t, start), date(t, end), loc)
 	if err != nil {
 		t.Fatalf("expand: %v", err)
 	}
@@ -239,11 +239,11 @@ func TestBadZones(t *testing.T) {
 		if vtimezone != "" {
 			event = strings.Replace(event, "BEGIN:VEVENT", vtimezone+"\r\nBEGIN:VEVENT", 1)
 		}
-		cal, err := Parse([]byte(event))
+		cal, err := parse([]byte(event))
 		if err != nil {
 			t.Fatalf("parse: %v", err)
 		}
-		_, err = Expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
+		_, err = expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
 		return err
 	}
 	// A bad zone fails as fast as a good one takes, give or take the steps the
@@ -275,12 +275,12 @@ func TestLocalZoneHasNoName(t *testing.T) {
 }
 
 func TestRuleStartedCenturiesAgoIsRefused(t *testing.T) {
-	cal, err := Parse([]byte(parseEvent(t, "DTSTART:17000101T090000Z", "RRULE:FREQ=YEARLY")))
+	cal, err := parse([]byte(parseEvent(t, "DTSTART:17000101T090000Z", "RRULE:FREQ=YEARLY")))
 	if err != nil {
 		t.Fatalf("parse: %v", err)
 	}
 
-	_, err = Expand(cal, date(t, "2026-01-01T00:00:00Z"), date(t, "2027-01-01T00:00:00Z"), time.UTC)
+	_, err = expand(cal, date(t, "2026-01-01T00:00:00Z"), date(t, "2027-01-01T00:00:00Z"), time.UTC)
 
 	if !errors.Is(err, ErrRuleTooOld) {
 		t.Errorf("err = %v, want ErrRuleTooOld", err)

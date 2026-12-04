@@ -46,7 +46,7 @@ type InviteEvent struct {
 // ParseInvite reads an invite, refusing what can't be understood or isn't meant
 // to be stored.
 func ParseInvite(data []byte, loc *time.Location) (*Invite, error) {
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +109,7 @@ func calendarOfSeries(cal *goical.Calendar, s *series) *goical.Calendar {
 			single.Children = append(single.Children, child)
 		}
 	}
-	for _, event := range append(slices.Clone(s.masters), s.overrides...) {
+	for _, event := range s.events() {
 		single.Children = append(single.Children, event.Component)
 	}
 	return single
@@ -117,7 +117,7 @@ func calendarOfSeries(cal *goical.Calendar, s *series) *goical.Calendar {
 
 func seriesSequence(s *series) int {
 	highest := 0
-	for _, event := range append(slices.Clone(s.masters), s.overrides...) {
+	for _, event := range s.events() {
 		if prop := event.Props.Get(goical.PropSequence); prop != nil {
 			if sequence, err := strconv.Atoi(prop.Value); err == nil && sequence > highest {
 				highest = sequence
@@ -129,7 +129,7 @@ func seriesSequence(s *series) int {
 
 // StoredSequence returns the highest SEQUENCE in a stored event.
 func StoredSequence(data []byte) (int, error) {
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		return 0, err
 	}
@@ -140,8 +140,12 @@ func StoredSequence(data []byte) (int, error) {
 	return highest, nil
 }
 
-// HasUID reports whether a calendar holds an event with exactly this UID.
-func HasUID(cal *goical.Calendar, uid string) bool {
+// HasUID reports whether data holds an event with exactly this UID.
+func HasUID(data []byte, uid string) bool {
+	cal, err := parse(data)
+	if err != nil {
+		return false
+	}
 	for _, s := range groupSeries(cal.Events()) {
 		if s.uid == uid {
 			return true
@@ -213,7 +217,7 @@ func normalizeComponent(component *goical.Component) {
 
 func escapeText(text string) string {
 	prop := goical.NewProp(goical.PropSummary)
-	prop.SetText(strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text))
+	prop.SetText(lineEndings.Replace(text))
 	return prop.Value
 }
 
@@ -229,7 +233,7 @@ func (i *Invite) MergeInto(stored []byte, uid string) ([]byte, error) {
 	if len(s.masters) > 0 {
 		return i.Storable(uid)
 	}
-	cal, err := Parse(stored)
+	cal, err := parse(stored)
 	if err != nil {
 		return nil, err
 	}

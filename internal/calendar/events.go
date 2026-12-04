@@ -89,12 +89,7 @@ func (c *Client) Events(ctx context.Context, calendarIDs []string, start, end ti
 		list.Events = append(list.Events, part.Events...)
 		list.Skipped = append(list.Skipped, part.Skipped...)
 	}
-	slices.SortStableFunc(list.Events, func(a, b Event) int {
-		if order := a.Start.Compare(b.Start); order != 0 {
-			return order
-		}
-		return strings.Compare(a.UID, b.UID)
-	})
+	slices.SortStableFunc(list.Events, func(a, b Event) int { return ical.CompareOccurrences(a.Occurrence, b.Occurrence) })
 	return list, nil
 }
 
@@ -176,7 +171,7 @@ func (c *Client) collectEvents(ctx context.Context, calendarID string, start, en
 			continue
 		}
 		prop := response.prop()
-		occurrences, err := expandObject(prop.CalendarData, start, end, loc)
+		occurrences, err := ical.Expand([]byte(prop.CalendarData), start, end, loc)
 		if errors.Is(err, ical.ErrTooManyOccurrences) {
 			return nil, err
 		}
@@ -194,17 +189,6 @@ func (c *Client) collectEvents(ctx context.Context, calendarID string, start, en
 		}
 	}
 	return list, nil
-}
-
-func expandObject(data string, start, end time.Time, loc *time.Location) ([]ical.Occurrence, error) {
-	if data == "" {
-		return nil, errors.New("the server sent no calendar data")
-	}
-	cal, err := ical.Parse([]byte(data))
-	if err != nil {
-		return nil, err
-	}
-	return ical.Expand(cal, start, end, loc)
 }
 
 // queryEvents asks for a day more on each side than needed, because a server
@@ -270,8 +254,7 @@ func (c *Client) FindByUID(ctx context.Context, calendarID, uid string) (*Object
 	}
 	for _, response := range responses {
 		prop := response.prop()
-		cal, err := ical.Parse([]byte(prop.CalendarData))
-		if err != nil || !ical.HasUID(cal, uid) {
+		if !ical.HasUID([]byte(prop.CalendarData), uid) {
 			continue
 		}
 		eventID, err := c.hrefPath(response.Href)

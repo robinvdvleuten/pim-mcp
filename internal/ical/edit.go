@@ -196,7 +196,7 @@ func setText(component *goical.Component, name, text string) {
 		component.Props.Del(name)
 		return
 	}
-	component.Props.SetText(name, strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(text))
+	component.Props.SetText(name, lineEndings.Replace(text))
 }
 
 // EventPatch says what to change about an event. A nil field stays as it is. An
@@ -233,7 +233,7 @@ func EditSeries(data []byte, patch EventPatch, loc *time.Location, now time.Time
 	if err := patch.check(); err != nil {
 		return nil, err
 	}
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		return nil, err
 	}
@@ -283,40 +283,24 @@ func touch(component *goical.Component, now time.Time) {
 // its original time, so they have to move with it or they'd stop applying.
 func moveSeries(z *zones, s *series, patch EventPatch) error {
 	master := s.masters[0]
-	startProp := master.Props.Get(goical.PropDateTimeStart)
-	if startProp == nil {
-		return errors.New("no DTSTART")
-	}
-	oldStart, oldIsDate, err := z.dateTime(startProp)
-	if err != nil {
-		return fmt.Errorf("read DTSTART: %w", err)
-	}
-	length, err := readLength(z, master, oldStart, oldIsDate)
+	old, err := readTiming(z, master)
 	if err != nil {
 		return err
 	}
-	rule := master.Props.Get(goical.PropRecurrenceRule)
-	recurring := rule != nil || master.Props.Get(goical.PropRecurrenceDates) != nil
-	if recurring && oldIsDate != patch.AllDay && patch.Start != nil {
+	if repeats(master) && old.isDate != patch.AllDay && patch.Start != nil {
 		return errors.New("a recurring all-day event can't become a timed one, or the other way round")
 	}
 
-	newStart := oldStart
-	if patch.Start != nil {
-		if patch.AllDay {
-			newStart = midnightIn(*patch.Start, z.floating)
-		} else {
-			newStart = patch.Start.In(oldStart.Location())
-		}
-	}
-	delta := wallClock(newStart).Sub(wallClock(oldStart))
-	if recurring && rule != nil {
-		if err := checkRuleAllows(rule.Value, delta, oldStart, newStart); err != nil {
+	newStart := patchedStart(z, patch, old.start)
+	delta := wallClock(newStart).Sub(wallClock(old.start))
+	rule := master.Props.Get(goical.PropRecurrenceRule)
+	if rule != nil {
+		if err := checkRuleAllows(rule.Value, delta, old.start, newStart); err != nil {
 			return err
 		}
 	}
 
-	newEnd, err := patchedEnd(z, patch, newStart, length)
+	newEnd, err := patchedEnd(z, patch, newStart, old.length)
 	if err != nil {
 		return err
 	}
@@ -328,8 +312,21 @@ func moveSeries(z *zones, s *series, patch EventPatch) error {
 		rule.Value = shiftUntil(rule.Value, delta)
 	}
 
-	setMoment(master.Component, goical.PropDateTimeStart, startProp, newStart, patch.AllDay && patch.Start != nil || oldIsDate && patch.Start == nil)
-	return setEnd(master.Component, patch, startProp, newEnd, oldIsDate)
+	setMoment(master.Component, goical.PropDateTimeStart, old.prop, newStart, patch.AllDay && patch.Start != nil || old.isDate && patch.Start == nil)
+	return setEnd(master.Component, patch, old.prop, newEnd, old.isDate)
+}
+
+// patchedStart is where a patch moves a start. A date counts in the user's
+// zone, and a time is written in the zone the start was written in.
+func patchedStart(z *zones, patch EventPatch, old time.Time) time.Time {
+	switch {
+	case patch.Start == nil:
+		return old
+	case patch.AllDay:
+		return midnightIn(*patch.Start, z.floating)
+	default:
+		return patch.Start.In(old.Location())
+	}
 }
 
 func patchedEnd(z *zones, patch EventPatch, newStart time.Time, length span) (time.Time, error) {
@@ -568,7 +565,7 @@ func loadSeries(data []byte, id string, loc *time.Location) (*goical.Calendar, *
 	fail := func(err error) (*goical.Calendar, *zones, *series, time.Time, *goical.Event, bool, error) {
 		return nil, nil, nil, time.Time{}, nil, false, err
 	}
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		return fail(err)
 	}
@@ -578,8 +575,7 @@ func loadSeries(data []byte, id string, loc *time.Location) (*goical.Calendar, *
 		return fail(errors.New("expected one event, found several"))
 	}
 	s := all[0]
-	if len(s.masters) == 1 && len(s.overrides) == 0 &&
-		s.masters[0].Props.Get(goical.PropRecurrenceRule) == nil && s.masters[0].Props.Get(goical.PropRecurrenceDates) == nil {
+	if len(s.masters) == 1 && len(s.overrides) == 0 && !repeats(s.masters[0]) {
 		return fail(errors.New("this event doesn't repeat, use scope series"))
 	}
 	slot, _, err := occurrenceSlot(z, id)
@@ -623,45 +619,25 @@ func EditOccurrence(data []byte, id string, patch EventPatch, loc *time.Location
 }
 
 func moveOverride(z *zones, event *goical.Event, patch EventPatch) error {
-	startProp := event.Props.Get(goical.PropDateTimeStart)
-	if startProp == nil {
-		return errors.New("no DTSTART")
-	}
-	oldStart, isDate, err := z.dateTime(startProp)
+	old, err := readTiming(z, event)
 	if err != nil {
-		return fmt.Errorf("read DTSTART: %w", err)
+		return err
 	}
-	if patch.AllDay != isDate && patch.Start != nil {
+	if patch.AllDay != old.isDate && patch.Start != nil {
 		return errors.New("an occurrence can't become all-day or timed on its own")
 	}
-	length, err := readLength(z, event, oldStart, isDate)
+	newStart := patchedStart(z, patch, old.start)
+	newEnd, err := patchedEnd(z, patch, newStart, old.length)
 	if err != nil {
 		return err
 	}
-	newStart := oldStart
-	if patch.Start != nil {
-		if patch.AllDay {
-			newStart = midnightIn(*patch.Start, z.floating)
-		} else {
-			newStart = patch.Start.In(oldStart.Location())
-		}
-	}
-	newEnd, err := patchedEnd(z, patch, newStart, length)
-	if err != nil {
-		return err
-	}
-	setMoment(event.Component, goical.PropDateTimeStart, startProp, newStart, isDate)
-	return setEnd(event.Component, patch, startProp, newEnd, isDate)
+	setMoment(event.Component, goical.PropDateTimeStart, old.prop, newStart, old.isDate)
+	return setEnd(event.Component, patch, old.prop, newEnd, old.isDate)
 }
 
 // newOverride copies the series for one slot and adds it to the calendar.
 func newOverride(z *zones, cal *goical.Calendar, master *goical.Event, slot time.Time) (*goical.Event, error) {
-	startProp := master.Props.Get(goical.PropDateTimeStart)
-	start, isDate, err := z.dateTime(startProp)
-	if err != nil {
-		return nil, fmt.Errorf("read DTSTART: %w", err)
-	}
-	length, err := readLength(z, master, start, isDate)
+	series, err := readTiming(z, master)
 	if err != nil {
 		return nil, err
 	}
@@ -669,11 +645,11 @@ func newOverride(z *zones, cal *goical.Calendar, master *goical.Event, slot time
 	for _, name := range []string{goical.PropRecurrenceRule, goical.PropRecurrenceDates, goical.PropExceptionDates, "EXRULE"} {
 		copied.Props.Del(name)
 	}
-	at := slot.In(start.Location())
-	setMoment(copied, goical.PropRecurrenceID, startProp, at, isDate)
-	setMoment(copied, goical.PropDateTimeStart, startProp, at, isDate)
+	at := slot.In(series.start.Location())
+	setMoment(copied, goical.PropRecurrenceID, series.prop, at, series.isDate)
+	setMoment(copied, goical.PropDateTimeStart, series.prop, at, series.isDate)
 	if endProp := copied.Props.Get(goical.PropDateTimeEnd); endProp != nil {
-		setMoment(copied, goical.PropDateTimeEnd, endProp, length.end(at), isDate)
+		setMoment(copied, goical.PropDateTimeEnd, endProp, series.length.end(at), series.isDate)
 	}
 	cal.Children = append(cal.Children, copied)
 	return &goical.Event{Component: copied}, nil
@@ -718,12 +694,11 @@ func DeleteOccurrence(data []byte, id string, loc *time.Location, now time.Time)
 	}
 	master := s.masters[0]
 	if inSeries || override != nil {
-		startProp := master.Props.Get(goical.PropDateTimeStart)
-		start, isDate, err := z.dateTime(startProp)
+		series, err := readTiming(z, master)
 		if err != nil {
-			return nil, fmt.Errorf("read DTSTART: %w", err)
+			return nil, err
 		}
-		master.Props.Add(momentProp(goical.PropExceptionDates, startProp, slot.In(start.Location()), isDate))
+		master.Props.Add(momentProp(goical.PropExceptionDates, series.prop, slot.In(series.start.Location()), series.isDate))
 	}
 	touch(master.Component, now)
 	return encode(cal)

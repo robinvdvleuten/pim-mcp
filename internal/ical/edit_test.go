@@ -14,11 +14,11 @@ func buildAndExpand(t *testing.T, fields EventFields) []Occurrence {
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		t.Fatalf("parse %s: %v", data, err)
 	}
-	got, err := Expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
+	got, err := expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
 	if err != nil {
 		t.Fatalf("expand: %v", err)
 	}
@@ -125,11 +125,11 @@ func calendarOf(t *testing.T, events ...[]string) string {
 func editSeries(t *testing.T, data string, patch EventPatch, start, end string) []Occurrence {
 	t.Helper()
 	out := mustEditSeries(t, data, patch)
-	cal, err := Parse(out)
+	cal, err := parse(out)
 	if err != nil {
 		t.Fatalf("parse %s: %v", out, err)
 	}
-	got, err := Expand(cal, date(t, start), date(t, end), time.UTC)
+	got, err := expand(cal, date(t, start), date(t, end), time.UTC)
 	if err != nil {
 		t.Fatalf("expand: %v", err)
 	}
@@ -342,11 +342,11 @@ func editOccurrence(t *testing.T, data, id string, patch EventPatch) []byte {
 
 func expandBytes(t *testing.T, data []byte, start, end string) []Occurrence {
 	t.Helper()
-	cal, err := Parse(data)
+	cal, err := parse(data)
 	if err != nil {
 		t.Fatalf("parse %s: %v", data, err)
 	}
-	got, err := Expand(cal, date(t, start), date(t, end), time.UTC)
+	got, err := expand(cal, date(t, start), date(t, end), time.UTC)
 	if err != nil {
 		t.Fatalf("expand: %v", err)
 	}

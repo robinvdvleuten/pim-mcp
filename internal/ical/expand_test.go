@@ -64,12 +64,12 @@ func TestExpandGolden(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cal, err := Parse(data)
+			cal, err := parse(data)
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			occurrences, err := Expand(cal, date(t, tt.start), date(t, tt.end), time.UTC)
+			occurrences, err := expand(cal, date(t, tt.start), date(t, tt.end), time.UTC)
 			if err != nil {
 				t.Fatalf("expand: %v", err)
 			}
@@ -114,12 +114,12 @@ func TestExpandBoundaries(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cal, err := Parse([]byte(parseEvent(t, tt.lines...)))
+			cal, err := parse([]byte(parseEvent(t, tt.lines...)))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			got, err := Expand(cal, windowStart, windowEnd, time.UTC)
+			got, err := expand(cal, windowStart, windowEnd, time.UTC)
 			if err != nil {
 				t.Fatalf("expand: %v", err)
 			}
@@ -153,12 +153,12 @@ func TestExpandLimits(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cal, err := Parse([]byte(tt.event))
+			cal, err := parse([]byte(tt.event))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			_, err = Expand(cal, date(t, tt.start), date(t, tt.end), time.UTC)
+			_, err = expand(cal, date(t, tt.start), date(t, tt.end), time.UTC)
 
 			if !errors.Is(err, tt.want) {
 				t.Errorf("err = %v, want %v", err, tt.want)
@@ -186,12 +186,12 @@ func TestExpandRejectsBadEvents(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cal, err := Parse([]byte(parseEvent(t, tt.lines...)))
+			cal, err := parse([]byte(parseEvent(t, tt.lines...)))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			_, err = Expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
+			_, err = expand(cal, date(t, "2026-11-01T00:00:00Z"), date(t, "2026-12-01T00:00:00Z"), time.UTC)
 
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Errorf("err = %v, want it to mention %q", err, tt.want)
@@ -206,7 +206,7 @@ func TestParseRejectsGarbage(t *testing.T) {
 		"empty":    "",
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := Parse([]byte(data)); err == nil {
+			if _, err := parse([]byte(data)); err == nil {
 				t.Error("parse succeeded")
 			}
 		})
@@ -223,12 +223,12 @@ func TestExpandKeepsWholeTextValues(t *testing.T) {
 
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			cal, err := Parse([]byte(parseEvent(t, "DTSTART:20261110T090000Z", "SUMMARY:"+tt.value)))
+			cal, err := parse([]byte(parseEvent(t, "DTSTART:20261110T090000Z", "SUMMARY:"+tt.value)))
 			if err != nil {
 				t.Fatalf("parse: %v", err)
 			}
 
-			got, err := Expand(cal, date(t, "2026-11-10T00:00:00Z"), date(t, "2026-11-11T00:00:00Z"), time.UTC)
+			got, err := expand(cal, date(t, "2026-11-10T00:00:00Z"), date(t, "2026-11-11T00:00:00Z"), time.UTC)
 			if err != nil {
 				t.Fatalf("expand: %v", err)
 			}
@@ -242,7 +242,7 @@ func TestExpandKeepsWholeTextValues(t *testing.T) {
 
 func TestMalformedInputIsAnErrorNotAPanic(t *testing.T) {
 	// Both were found by fuzzing: each made a library this package uses panic.
-	if _, err := Parse([]byte("0;0=")); err == nil {
+	if _, err := parse([]byte("0;0=")); err == nil {
 		t.Error("a parameter with no value parsed")
 	}
 	yearZero := "BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:x\nDTSTART:00001001T000000Z\n" +

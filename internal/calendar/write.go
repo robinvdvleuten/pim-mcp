@@ -147,9 +147,6 @@ func (c *Client) DeleteEvent(ctx context.Context, eventID, etag, scope, occurren
 	if err := checkScope(scope, occurrenceID); err != nil {
 		return nil, err
 	}
-	if etag == "" {
-		return nil, fmt.Errorf("event %s: an etag is required", eventID)
-	}
 	eventID, err := c.eventPath(ctx, eventID)
 	if err != nil {
 		return nil, err
@@ -169,13 +166,7 @@ func (c *Client) DeleteEvent(ctx context.Context, eventID, etag, scope, occurren
 	if err != nil {
 		return nil, err
 	}
-	if data == nil {
-		if err := c.Delete(ctx, eventID, etag); err != nil {
-			return nil, err
-		}
-		return &DeletedEvent{EventID: eventID, Deleted: ScopeOccurrence}, nil
-	}
-	newETag, err := c.Update(ctx, eventID, etag, data)
+	newETag, err := c.Replace(ctx, eventID, etag, data)
 	if err != nil {
 		return nil, err
 	}

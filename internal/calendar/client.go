@@ -168,67 +168,26 @@ func (c *Client) Delete(ctx context.Context, path, etag string) error {
 	if etag == "" {
 		return fmt.Errorf("delete %s: an etag is required", path)
 	}
-	path, err := c.eventPath(ctx, path)
-	if err != nil {
-		return err
-	}
-	req, err := c.newRequest(ctx, http.MethodDelete, path, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("If-Match", `"`+etag+`"`)
-	req.Header.Set("Schedule-Reply", "F")
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return fmt.Errorf("delete %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
+	_, err := c.write(ctx, http.MethodDelete, path, nil, "If-Match", `"`+etag+`"`)
+	return err
+}
 
-	switch {
-	case resp.StatusCode == http.StatusPreconditionFailed:
-		return fmt.Errorf("delete %s: %w", path, ErrConflict)
-	case resp.StatusCode == http.StatusNotFound:
-		return fmt.Errorf("delete %s: %w", path, ErrEventNotFound)
-	case resp.StatusCode/100 != 2:
-		return fmt.Errorf("delete %s: %s", path, resp.Status)
+// Replace stores data at path if it still has the given ETag, or deletes the
+// resource when data is nil, which is what removing an event's last occurrence
+// leaves. It returns the new ETag, empty after a delete.
+func (c *Client) Replace(ctx context.Context, path, etag string, data []byte) (string, error) {
+	if data == nil {
+		return "", c.Delete(ctx, path, etag)
 	}
-	return nil
+	return c.Update(ctx, path, etag, data)
 }
 
 func (c *Client) put(ctx context.Context, path string, data []byte, precondition, value string) (string, error) {
-	path, err := c.eventPath(ctx, path)
+	header, err := c.write(ctx, http.MethodPut, path, data, precondition, value)
 	if err != nil {
 		return "", err
 	}
-	req, err := c.newRequest(ctx, http.MethodPut, path, bytes.NewReader(data))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set(precondition, value)
-	req.Header.Set("Content-Type", "text/calendar; charset=utf-8")
-	// pim-mcp never sends mail, so the server shouldn't send replies for it
-	// (RFC 6638).
-	req.Header.Set("Schedule-Reply", "F")
-
-	resp, err := c.http.Do(req)
-	if err != nil {
-		return "", fmt.Errorf("put %s: %w", path, err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, resp.Body)
-
-	switch {
-	case resp.StatusCode == http.StatusPreconditionFailed:
-		return "", fmt.Errorf("put %s: %w", path, ErrConflict)
-	// Replacing an event that was deleted since it was read. A create that gets
-	// a 404 means a missing calendar instead, which this would misname.
-	case resp.StatusCode == http.StatusNotFound && precondition == "If-Match":
-		return "", fmt.Errorf("put %s: %w", path, ErrEventNotFound)
-	case resp.StatusCode/100 != 2:
-		return "", fmt.Errorf("put %s: %s", path, resp.Status)
-	}
-
-	if etag := unquoteETag(resp.Header.Get("ETag")); etag != "" {
+	if etag := unquoteETag(header.Get("ETag")); etag != "" {
 		return etag, nil
 	}
 	// A server that altered the data sends no ETag (RFC 4791 5.3.4).
@@ -237,6 +196,50 @@ func (c *Client) put(ctx context.Context, path string, data []byte, precondition
 		return "", fmt.Errorf("read back etag: %w", err)
 	}
 	return object.ETag, nil
+}
+
+// write sends a PUT or DELETE that only applies if the precondition holds, and
+// returns the response headers.
+func (c *Client) write(ctx context.Context, method, path string, data []byte, precondition, value string) (http.Header, error) {
+	path, err := c.eventPath(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var body io.Reader
+	if data != nil {
+		body = bytes.NewReader(data)
+	}
+	req, err := c.newRequest(ctx, method, path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set(precondition, value)
+	if data != nil {
+		req.Header.Set("Content-Type", "text/calendar; charset=utf-8")
+	}
+	// pim-mcp never sends mail, so the server shouldn't send replies for it
+	// (RFC 6638).
+	req.Header.Set("Schedule-Reply", "F")
+
+	verb := strings.ToLower(method)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", verb, path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, resp.Body)
+
+	switch {
+	case resp.StatusCode == http.StatusPreconditionFailed:
+		return nil, fmt.Errorf("%s %s: %w", verb, path, ErrConflict)
+	// The event was deleted since it was read. A create that gets a 404 means a
+	// missing calendar instead, which this would misname.
+	case resp.StatusCode == http.StatusNotFound && precondition == "If-Match":
+		return nil, fmt.Errorf("%s %s: %w", verb, path, ErrEventNotFound)
+	case resp.StatusCode/100 != 2:
+		return nil, fmt.Errorf("%s %s: %s", verb, path, resp.Status)
+	}
+	return resp.Header, nil
 }
 
 func (c *Client) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {

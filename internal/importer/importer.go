@@ -212,16 +212,15 @@ func cancel(ctx context.Context, calendars *calendar.Client, invite *ical.Invite
 			return false, err
 		}
 		changed = true
-		if remaining == nil {
-			return gone(true, calendars.Delete(ctx, existing.Path, existing.ETag))
+		if data = remaining; data == nil {
+			break
 		}
-		data = remaining
 	}
 	if !changed {
 		event.Action, event.Reason = ActionSkip, "these occurrences are already gone"
 		return false, nil
 	}
-	event.ETag, err = calendars.Update(ctx, existing.Path, existing.ETag, data)
+	event.ETag, err = calendars.Replace(ctx, existing.Path, existing.ETag, data)
 	return gone(err == nil, err)
 }
 

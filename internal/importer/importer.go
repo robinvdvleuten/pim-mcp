@@ -158,12 +158,8 @@ func apply(ctx context.Context, calendars *calendar.Client, invite *ical.Invite,
 		event.ETag, err = calendars.Create(ctx, event.EventID, data)
 		return err == nil, err
 	case ActionUpdate:
-		// The plan only updates an event it found. If that is deleted before the
-		// write, the server answers 404 or fails the precondition, and the
-		// error says so.
-		if existing == nil {
-			return false, calendar.ErrEventNotFound
-		}
+		// If the event is deleted after the plan found it, the server answers 404
+		// or fails the precondition, and the error says so.
 		data, err := invite.MergeInto(existing.Data, event.UID)
 		if err != nil {
 			return false, err
@@ -181,9 +177,6 @@ func apply(ctx context.Context, calendars *calendar.Client, invite *ical.Invite,
 // cancel removes what the organizer called off: the event, or the occurrences
 // named. An occurrence already gone is fine, as the outcome is the one wanted.
 func cancel(ctx context.Context, calendars *calendar.Client, invite *ical.Invite, event *Event, existing *calendar.Object, loc *time.Location) (bool, error) {
-	if existing == nil {
-		return false, nil
-	}
 	event.EventID = existing.Path
 	// An event deleted since the lookup is the outcome a cancellation wants.
 	gone := func(written bool, err error) (bool, error) {

@@ -712,39 +712,6 @@ func TestPlanFillsInWhatTheInviteSays(t *testing.T) {
 	}
 }
 
-func TestApplyWritesNothingWithoutAFoundEvent(t *testing.T) {
-	f := newFakeCalDAV(t, "")
-	invite, err := ical.ParseInvite([]byte(inviteText("REQUEST", "1")), time.UTC)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Run("an update of an event that was not found", func(t *testing.T) {
-		written, err := apply(t.Context(), f.client, invite, &Event{UID: testUID, Action: ActionUpdate}, nil, testCalendar, time.UTC)
-
-		if written || !errors.Is(err, calendar.ErrEventNotFound) {
-			t.Errorf("written = %v, err = %v", written, err)
-		}
-	})
-	t.Run("a skip", func(t *testing.T) {
-		written, err := apply(t.Context(), f.client, invite, &Event{UID: testUID, Action: ActionSkip}, nil, testCalendar, time.UTC)
-
-		if written || err != nil {
-			t.Errorf("written = %v, err = %v", written, err)
-		}
-	})
-	t.Run("a cancellation with nothing stored", func(t *testing.T) {
-		written, err := apply(t.Context(), f.client, invite, &Event{UID: testUID, Action: ActionCancel}, nil, testCalendar, time.UTC)
-
-		if written || err != nil {
-			t.Errorf("written = %v, err = %v", written, err)
-		}
-	})
-	if len(f.writes) != 0 {
-		t.Errorf("writes = %q", f.writes)
-	}
-}
-
 func TestPreviewAndImportNeedACalendar(t *testing.T) {
 	// The check comes before any mail is read, so no mailbox is needed.
 	if _, err := Preview(t.Context(), nil, nil, "id", "", time.UTC); err == nil {

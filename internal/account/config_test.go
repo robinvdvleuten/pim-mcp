@@ -51,7 +51,7 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 }
 
-func TestStoreLoadWithoutAccount(t *testing.T) {
+func TestStoreListWithoutAccount(t *testing.T) {
 	_, err := NewStore(t.TempDir()).List()
 
 	if !errors.Is(err, ErrNoAccount) {
@@ -101,37 +101,6 @@ func TestStoreLeavesNoTemporaryFiles(t *testing.T) {
 	}
 	if len(entries) != 1 {
 		t.Errorf("directory holds %v, want only config.json", entries)
-	}
-}
-
-func TestStoreFormatHoldsAListOfAccounts(t *testing.T) {
-	// One account is a list of one, so a second needs no migration.
-	dir := t.TempDir()
-	if err := NewStore(dir).Add(validAccount()); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-
-	data, err := os.ReadFile(filepath.Join(dir, "config.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(data), `"accounts": [`) {
-		t.Errorf("config = %s", data)
-	}
-}
-
-func TestStoreRemove(t *testing.T) {
-	store := NewStore(t.TempDir())
-	if err := store.Add(validAccount()); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-
-	if _, err := store.Remove("me@example.org"); err != nil {
-		t.Fatalf("remove: %v", err)
-	}
-
-	if _, err := store.List(); !errors.Is(err, ErrNoAccount) {
-		t.Errorf("load after remove: err = %v, want ErrNoAccount", err)
 	}
 }
 

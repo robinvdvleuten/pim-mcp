@@ -316,7 +316,7 @@ func TestImportKeepsGoingWhenALaterEventFails(t *testing.T) {
 	if first.ETag == "" || first.Error != "" {
 		t.Errorf("first = %+v", first)
 	}
-	if second.ETag != "" || second.Action != ActionCreate || !strings.Contains(second.Error, "changed") && second.Error == "" {
+	if second.ETag != "" || second.Action != ActionCreate || !strings.Contains(second.Error, "changed") {
 		t.Errorf("second = %+v", second)
 	}
 	if !strings.Contains(second.Error, secondUID) {
@@ -359,17 +359,6 @@ func TestImportPlanningFailureIsTreatedLikeAWriteFailure(t *testing.T) {
 	}
 	if second := result.Events[1]; second.UID != secondUID || second.Error == "" || second.ETag != "" {
 		t.Errorf("second = %+v", second)
-	}
-}
-
-func TestImportOfASingleFailingEventIsAnError(t *testing.T) {
-	f := newFakeCalDAV(t, "")
-	f.putStatus = map[string]int{testUID: http.StatusPreconditionFailed}
-
-	result, err := run(t, f, "REQUEST", "0")
-
-	if !errors.Is(err, calendar.ErrConflict) || result != nil {
-		t.Errorf("result = %+v, err = %v", result, err)
 	}
 }
 

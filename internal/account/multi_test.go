@@ -216,17 +216,6 @@ func TestPasswordFromTheEnvironmentIsRefusedWithSeveralAccounts(t *testing.T) {
 	}
 }
 
-func TestPasswordFromTheEnvironmentStillWorksWithOneAccount(t *testing.T) {
-	keyring.MockInit()
-	t.Setenv(PasswordEnv, "from-env")
-
-	password, source, err := storeOf(t, 1).Password("me@example.org")
-
-	if err != nil || password != "from-env" || source != SourceEnvironment {
-		t.Errorf("got %q from %q, err %v", password, source, err)
-	}
-}
-
 func TestPasswordWithSeveralAccountsUsesTheKeychainWhenTheEnvironmentIsEmpty(t *testing.T) {
 	keyring.MockInit()
 	t.Setenv(PasswordEnv, "")

@@ -663,6 +663,13 @@ func TestCreateEventOnReadOnlyCalendarIsRefused(t *testing.T) {
 	if !result.IsError {
 		t.Errorf("created an event on a read-only calendar: %s", toolText(result))
 	}
+	got := callTool[calendar.EventList](t, session, "calendar_list_events", map[string]any{
+		"start": "2029-05-10T00:00:00Z", "end": "2029-05-11T00:00:00Z",
+		"calendar_ids": []string{"/dav.php/calendars/tester/shared/"},
+	})
+	if len(got.Events) != 0 {
+		t.Errorf("the read-only calendar holds %+v", got.Events)
+	}
 }
 
 func createWeekly(t *testing.T, c *calendar.Client, s caldavServer) (path, uid string) {

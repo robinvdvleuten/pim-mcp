@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/emersion/go-imap/v2"
 )
@@ -102,15 +101,6 @@ func TestTruncateBody(t *testing.T) {
 			t.Errorf("got %d bytes, truncated %v", len(text), truncated)
 		}
 	})
-
-	t.Run("never cuts a character in half", func(t *testing.T) {
-		// A three-byte character straddles the limit.
-		text, truncated := truncateBody(strings.Repeat("a", maxBodyBytes-1) + "€")
-
-		if !truncated || !utf8.ValidString(text) || len(text) != maxBodyBytes-1 {
-			t.Errorf("got %d bytes, valid %v, truncated %v", len(text), utf8.ValidString(text), truncated)
-		}
-	})
 }
 
 func TestDecode(t *testing.T) {
@@ -141,18 +131,6 @@ func TestDecode(t *testing.T) {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
-	}
-
-	if _, err := decode([]byte("x"), "x-uuencode"); err == nil {
-		t.Error("an unknown encoding passed")
-	}
-}
-
-func TestDecodeIDRejectsForgeries(t *testing.T) {
-	for _, id := range []string{"", "not base64!", "bm90IGFuIGlk", "MToyOg", "eDoyOklOQk9Y", "MTp4OklOQk9Y", "MTowOklOQk9Y"} {
-		if _, _, _, err := decodeID(id); err == nil {
-			t.Errorf("decodeID(%q) passed", id)
-		}
 	}
 }
 

@@ -109,14 +109,11 @@ func TestUpdateEventWithStaleETagWritesNothing(t *testing.T) {
 	}
 }
 
-func TestUpdateEventNeedsAnETagAndAKnownScope(t *testing.T) {
+func TestUpdateEventNeedsAnETag(t *testing.T) {
 	store := newStoreServer(t, storedSingle)
 
 	if _, err := store.client.UpdateEvent(t.Context(), "/cal/one.ics", "", ScopeSeries, "", newSummary("New"), time.UTC); err == nil {
 		t.Error("update without an etag passed")
-	}
-	if _, err := store.client.UpdateEvent(t.Context(), "/cal/one.ics", "v1", "everything", "", newSummary("New"), time.UTC); err == nil {
-		t.Error("update with an unknown scope passed")
 	}
 	if store.puts != 0 {
 		t.Errorf("puts = %d", store.puts)

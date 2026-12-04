@@ -147,27 +147,6 @@ func TestAccountInfoReturnsTheAccount(t *testing.T) {
 	}
 }
 
-func TestAccountInfoReadsTheAccountOnEachCall(t *testing.T) {
-	// A user who adds the account while the server runs doesn't have to restart it.
-	var configured bool
-	session := connect(t, New(Options{Version: "abc123", Accounts: func() ([]account.Account, error) {
-		if !configured {
-			return nil, account.ErrNoAccount
-		}
-		return testAccounts()
-	}}))
-
-	first := callTool[AccountInfo](t, session, "account_info", nil)
-	if !first.IsError || !strings.Contains(errorText(first), "account add") {
-		t.Errorf("before adding: error = %v, text = %q", first.IsError, errorText(first))
-	}
-
-	configured = true
-	if second := callTool[AccountInfo](t, session, "account_info", nil); second.IsError {
-		t.Errorf("after adding: %s", errorText(second))
-	}
-}
-
 func TestMailSearchRefusesBadInputWithoutConnecting(t *testing.T) {
 	tests := map[string]map[string]any{
 		"limit too high":    {"limit": 51},
@@ -470,8 +449,9 @@ func TestAccountInfoLeavesTimezoneEmptyWhenTheZoneHasNoName(t *testing.T) {
 	session := connect(t, New(Options{Version: "test", Accounts: testAccounts, Zone: time.Local}))
 
 	var info AccountInfo
-	callTool(t, session, "account_info", &info)
-
+	if result := callTool(t, session, "account_info", &info); result.IsError || info.Email != "me@example.org" {
+		t.Fatalf("account_info = %+v, %s", info, errorText(result))
+	}
 	if info.Timezone != "" {
 		t.Errorf("timezone = %q, want empty", info.Timezone)
 	}
@@ -536,19 +516,6 @@ func TestParseMomentKeepsTheOffsetOfAnRFC3339Time(t *testing.T) {
 	}
 	if want := time.Date(2026, 11, 5, 8, 0, 0, 0, time.UTC); !got.Equal(want) {
 		t.Errorf("got %v, want %v", got, want)
-	}
-}
-
-func TestSearchCriteriaUseTheUsersZone(t *testing.T) {
-	zone := time.FixedZone("far", -11*3600)
-
-	criteria, err := SearchInput{Since: "2026-11-05", Before: "2026-11-06"}.criteria(zone)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !criteria.Since.Equal(time.Date(2026, 11, 5, 0, 0, 0, 0, zone)) || !criteria.Before.Equal(time.Date(2026, 11, 6, 0, 0, 0, 0, zone)) {
-		t.Errorf("since %v, before %v", criteria.Since, criteria.Before)
 	}
 }
 

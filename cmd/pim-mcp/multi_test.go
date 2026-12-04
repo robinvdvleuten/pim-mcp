@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -10,7 +12,6 @@ import (
 	"github.com/zalando/go-keyring"
 
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
-	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
 	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
@@ -419,26 +420,31 @@ func TestDialRefusesTheEnvironmentPasswordWithSeveralAccounts(t *testing.T) {
 	}
 }
 
-func TestDialCalendarBuildsEachClientFromItsOwnAccount(t *testing.T) {
+func TestDialCalendarLogsInToEachAccountWithItsOwnCredentials(t *testing.T) {
 	c := dialTwoAccounts(t, false)
+	for _, tt := range []struct{ email, username, password string }{
+		{"me@example.org", "me", "first-password"},
+		{"me@work.example", "work-me", "second-password"},
+	} {
+		var logins []string
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			username, password, _ := r.BasicAuth()
+			logins = append(logins, username+":"+password)
+			w.WriteHeader(http.StatusUnauthorized)
+		}))
+		a := accountFor(t, c, tt.email)
+		a.CalDAV.URL = server.URL + "/"
 
-	first, err := c.dialCalendar(accountFor(t, c, "me@example.org"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := c.dialCalendar(accountFor(t, c, "me@work.example"))
-	if err != nil {
-		t.Fatal(err)
-	}
+		client, err := c.dialCalendar(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = client.CheckLogin(context.Background())
+		server.Close()
 
-	if first == second {
-		t.Fatal("two accounts share a client")
-	}
-	if got, want := c.calendarClients["me@example.org"].config, (calendar.Config{URL: "https://dav.example.org/", Username: "me", Password: "first-password"}); got != want {
-		t.Errorf("first config = %+v, want %+v", got, want)
-	}
-	if got, want := c.calendarClients["me@work.example"].config, (calendar.Config{URL: "https://dav.work.example/", Username: "work-me", Password: "second-password"}); got != want {
-		t.Errorf("second config = %+v, want %+v", got, want)
+		if want := tt.username + ":" + tt.password; len(logins) == 0 || slices.ContainsFunc(logins, func(got string) bool { return got != want }) {
+			t.Errorf("%s: server saw %q, want only %q", tt.email, logins, want)
+		}
 	}
 }
 
@@ -458,9 +464,6 @@ func TestDialCalendarNeverReturnsAnotherEmailsClientEvenWithTheSameURLAndUsernam
 		t.Fatal(err)
 	}
 
-	if c.calendarClients["me@example.org"].config != c.calendarClients["me@work.example"].config {
-		t.Fatal("the configs differ, so this proves nothing")
-	}
 	if first == second {
 		t.Error("a cached client was returned for another email")
 	}

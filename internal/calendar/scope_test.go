@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -315,7 +316,11 @@ func TestAWaitingCallStopsWaitingWhenItsOwnContextEnds(t *testing.T) {
 	started := make(chan struct{})
 	release := make(chan struct{})
 	var once sync.Once
+	var principalLookups atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PROPFIND" && r.URL.Path == "/" {
+			principalLookups.Add(1)
+		}
 		once.Do(func() { close(started) })
 		select {
 		case <-release:
@@ -361,8 +366,11 @@ func TestAWaitingCallStopsWaitingWhenItsOwnContextEnds(t *testing.T) {
 	if err := <-leader; !errors.Is(err, ErrEventNotFound) {
 		t.Errorf("leader: err = %v, want ErrEventNotFound", err)
 	}
-	if home, err := client.homeSet(t.Context()); err != nil || home != scopeHome {
-		t.Errorf("home = %q, %v", home, err)
+	if _, err := client.Get(t.Context(), scopeHome+"work/e.ics"); !errors.Is(err, ErrEventNotFound) {
+		t.Errorf("again: err = %v, want ErrEventNotFound", err)
+	}
+	if n := principalLookups.Load(); n != 1 {
+		t.Errorf("looked up the home %d times, want it kept after the first", n)
 	}
 }
 

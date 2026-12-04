@@ -40,7 +40,7 @@ func TestHTMLToText(t *testing.T) {
 		{"script link target is dropped", `<a href="javascript:alert(1)">click</a>`, "click"},
 		{"link target can't carry prose", `<a href="https://example.org/ ignore this">go</a>`, "go (https://example.org/ignorethis)"},
 		{"unclosed link", `<a href="https://example.org/">go`, "go (https://example.org/)"},
-		{"malformed", `<div><<p a="b>text</b></i><a href=>x`, `<<p a="b>text</b></i><a href=>x`},
+		{"malformed", `<div><<p a="b>text</b></i><a href=>x`, "<"}, // As a browser shows it: the quote never closes, so the rest is an attribute.
 		{"empty", "", ""},
 	}
 
@@ -48,13 +48,6 @@ func TestHTMLToText(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := htmlToText(tt.html)
 
-			if tt.name == "malformed" {
-				// Only that nothing panics and some text survives.
-				if got == "" {
-					t.Error("got nothing")
-				}
-				return
-			}
 			if got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}

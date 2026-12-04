@@ -133,6 +133,10 @@ func TestAccountIsOptionalInCalls(t *testing.T) {
 			t.Errorf("%s: %s", name, errorText(result))
 		}
 	}
+	// The other two got as far as dialing the default account.
+	if !slices.Equal(d.mail, []string{personal}) || !slices.Equal(d.calendar, []string{personal}) {
+		t.Errorf("dialed mail %v, calendar %v, want the default once each", d.mail, d.calendar)
+	}
 }
 
 func TestAccountSelection(t *testing.T) {

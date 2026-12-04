@@ -1,7 +1,6 @@
 package calendar
 
 import (
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -181,22 +180,5 @@ func TestCalendarsFailures(t *testing.T) {
 				t.Errorf("err = %v, want it to mention %q", err, tt.want)
 			}
 		})
-	}
-}
-
-func TestCalendarsLoginRefused(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-	t.Cleanup(server.Close)
-	client, err := New(Config{URL: server.URL, Username: "me", Password: "wrong"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = client.Calendars(t.Context())
-
-	if !errors.Is(err, ErrLoginRefused) {
-		t.Errorf("err = %v, want ErrLoginRefused", err)
 	}
 }

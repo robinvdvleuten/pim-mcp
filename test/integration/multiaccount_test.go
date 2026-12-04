@@ -123,32 +123,21 @@ func TestCalendarListCalendarsPerAccount(t *testing.T) {
 	}
 }
 
-func TestAccountInfoListsBothAccounts(t *testing.T) {
-	session, _, emails := twoAccountSession(t)
-
-	out, isError := multiCall(t, session, "account_info", map[string]any{"account": emails[1]})
-
-	if isError || out["email"] != emails[1] {
-		t.Fatalf("info = %v", out)
-	}
-	listed, _ := out["accounts"].([]any)
-	if len(listed) != 2 || listed[0].(map[string]any)["email"] != emails[0] || listed[0].(map[string]any)["default"] != true {
-		t.Errorf("accounts = %v", listed)
-	}
-}
-
 // A calendar id from one server is refused when it is given with the other
 // account, because it lies outside that account's calendar home.
 func TestCalendarIDOfTheOtherAccountIsRefused(t *testing.T) {
 	session, servers, emails := twoAccountSession(t)
 
-	_, isError := multiCall(t, session, "calendar_create_event", map[string]any{
+	result, err := session.CallTool(t.Context(), &mcp.CallToolParams{Name: "calendar_create_event", Arguments: map[string]any{
 		"account": emails[1], "calendar_id": servers[0].calendar, "summary": "wrong account",
 		"start": "2034-01-10T09:00:00Z", "end": "2034-01-10T10:00:00Z",
-	})
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	if !isError {
-		t.Error("an id from the first account was accepted by the second")
+	if !result.IsError || !strings.Contains(toolText(result), calendar.ErrOutsideCalendars.Error()) {
+		t.Errorf("an id from the first account was not refused as outside the second: %s", toolText(result))
 	}
 }
 

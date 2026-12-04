@@ -106,11 +106,10 @@ func TestDialCalendarBuildsANewClientWhenThePasswordChanges(t *testing.T) {
 func TestDialCalendarDoesNotKeepAClientForARefusedConfig(t *testing.T) {
 	c := dialTestCLI(t, "http://dav.example.org/") // Plain HTTP beyond loopback.
 
-	if _, err := c.dialCalendar(accountFor(t, c, "")); err == nil {
-		t.Fatal("dial succeeded")
-	}
-	if len(c.calendarClients) != 0 {
-		t.Error("a client was kept after a failed dial")
+	for range 2 {
+		if client, err := c.dialCalendar(accountFor(t, c, "")); err == nil || client != nil {
+			t.Fatalf("dial = %v, %v, want an error and no client", client, err)
+		}
 	}
 }
 

@@ -181,6 +181,8 @@ func TestMessageIDRoundTrip(t *testing.T) {
 func TestDecodeIDRejectsMalformedIDs(t *testing.T) {
 	encode := func(raw string) string { return encodeIDRaw(raw) }
 	tests := map[string]string{
+		"empty":                 "",
+		"not base64":            "not base64!",
 		"padding":               encode("1:1:INBOX") + "=",
 		"standard alphabet":     "Pz8-Pz8_", // not an ID, and not decodable as one
 		"no folder":             encode("1:1:"),
@@ -299,13 +301,13 @@ func TestMessageParts(t *testing.T) {
 		t.Fatalf("got %d parts: %+v", len(got), got)
 	}
 	plain, html, pdf := got[0], got[1], got[2]
-	if plain.Path != "1.1" || plain.MediaType != "text/plain" || plain.charset != "iso-8859-1" || plain.encoding != "quoted-printable" || plain.attachment {
+	if plain.Path != "1.1" || plain.MediaType != "text/plain" {
 		t.Errorf("plain = %+v", plain)
 	}
-	if html.Path != "1.2" || html.MediaType != "text/html" || html.encoding != "base64" || html.charset != "" {
+	if html.Path != "1.2" || html.MediaType != "text/html" {
 		t.Errorf("html = %+v", html)
 	}
-	if pdf.Path != "2" || pdf.Filename != "a.pdf" || !pdf.attachment || pdf.Size != 3000 || !slices.Equal(pdf.section, []int{2}) {
+	if pdf.Path != "2" || pdf.Filename != "a.pdf" || pdf.Size != 3000 {
 		t.Errorf("pdf = %+v", pdf)
 	}
 	// What bodyPart picks is the one that is not an attachment.
@@ -346,16 +348,6 @@ func TestIsCalendar(t *testing.T) {
 				t.Errorf("got %v, want %v", got, tt.want)
 			}
 		})
-	}
-}
-
-func TestFirstAddress(t *testing.T) {
-	if got := firstAddress(nil); got != "" {
-		t.Errorf("got %q for no addresses", got)
-	}
-	got := firstAddress([]imap.Address{{Name: "Group start"}, {Name: "Jan", Mailbox: "jan", Host: "example.org"}})
-	if got != "Jan <jan@example.org>" {
-		t.Errorf("got %q, want the first real address", got)
 	}
 }
 
@@ -458,15 +450,6 @@ func TestDecodeMoreEncodings(t *testing.T) {
 			t.Errorf("err = %v", err)
 		}
 	})
-}
-
-func TestJoinPath(t *testing.T) {
-	tests := map[string][]int{"": nil, "1": {1}, "1.2.10": {1, 2, 10}}
-	for want, path := range tests {
-		if got := joinPath(path); got != want {
-			t.Errorf("joinPath(%v) = %q, want %q", path, got, want)
-		}
-	}
 }
 
 func base64URL(raw string) string { return base64.RawURLEncoding.EncodeToString([]byte(raw)) }

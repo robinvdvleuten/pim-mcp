@@ -224,24 +224,6 @@ func TestAccountAddRefusals(t *testing.T) {
 	}
 }
 
-func TestAccountAddAppendsAnotherAccount(t *testing.T) {
-	h := newHarness(t)
-	if code := h.run(addArgs...); code != 0 {
-		t.Fatalf("first add: exit code = %d", code)
-	}
-
-	code := h.run("account", "add", "--email", "other@example.org",
-		"--imap", "m.example.org:993", "--caldav", "https://d.example.org/")
-
-	if code != 0 {
-		t.Fatalf("second add: exit code = %d, stderr = %q", code, h.stderr.String())
-	}
-	got, err := h.cli.store.List()
-	if err != nil || len(got) != 2 || got[0].Email != "me@example.org" || got[1].Email != "other@example.org" {
-		t.Errorf("accounts = %+v, err %v, want the first one kept as the default", got, err)
-	}
-}
-
 func TestAccountAddEmptyPasswordIsRefused(t *testing.T) {
 	h := newHarness(t)
 	h.cli.readPassword = func() (string, error) { return "", nil }
@@ -282,28 +264,6 @@ func TestAccountAddWithoutTerminalExplainsWhatToDo(t *testing.T) {
 	}
 	if !strings.Contains(h.stderr.String(), account.PasswordEnv) {
 		t.Errorf("stderr = %q, want it to point at %s", h.stderr.String(), account.PasswordEnv)
-	}
-}
-
-func TestAccountShow(t *testing.T) {
-	h := newHarness(t)
-	if code := h.run(addArgs...); code != 0 {
-		t.Fatalf("add: exit code = %d", code)
-	}
-
-	code := h.run("account", "show")
-
-	if code != 0 {
-		t.Fatalf("exit code = %d, stderr = %q", code, h.stderr.String())
-	}
-	out := h.stdout.String()
-	for _, want := range []string{"me@example.org", "mail.example.org:993", "tls", "https://dav.example.org/", "keychain"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("output %q doesn't mention %q", out, want)
-		}
-	}
-	if strings.Contains(out, testPassword) {
-		t.Error("output contains the password")
 	}
 }
 

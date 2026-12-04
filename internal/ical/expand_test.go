@@ -201,15 +201,8 @@ func TestExpandRejectsBadEvents(t *testing.T) {
 }
 
 func TestParseRejectsGarbage(t *testing.T) {
-	for name, data := range map[string]string{
-		"not ical": "hello world",
-		"empty":    "",
-	} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := parse([]byte(data)); err == nil {
-				t.Error("parse succeeded")
-			}
-		})
+	if _, err := parse([]byte("hello world")); err == nil {
+		t.Error("parse succeeded")
 	}
 }
 

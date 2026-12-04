@@ -252,28 +252,24 @@ func TestBuildSingleEventIsUnchanged(t *testing.T) {
 }
 
 func TestBuildTimezoneShape(t *testing.T) {
-	kolkata := location(t, "Asia/Kolkata")
-	component, err := buildTimezone(kolkata, time.Date(2026, 6, 1, 0, 0, 0, 0, kolkata))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(component.Children) != 1 || component.Children[0].Name != "STANDARD" {
-		t.Fatalf("a zone without clock changes wants one STANDARD observance, got %+v", component.Children)
-	}
-	if got := component.Children[0].Props.Get("TZOFFSETTO").Value; got != "+0530" {
-		t.Errorf("offset = %s", got)
+	build := func(zone *time.Location) string {
+		t.Helper()
+		start := time.Date(2026, 6, 1, 9, 0, 0, 0, zone)
+		data, err := BuildEvent("uid", EventFields{Summary: "x", Start: start, End: start.Add(time.Hour), Recurrence: "FREQ=DAILY", Zone: zone}, fixedNow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
 	}
 
-	amsterdam := location(t, "Europe/Amsterdam")
-	component, err = buildTimezone(amsterdam, time.Date(2026, 6, 1, 0, 0, 0, 0, amsterdam))
-	if err != nil {
-		t.Fatal(err)
+	kolkata := build(location(t, "Asia/Kolkata"))
+	if strings.Count(kolkata, "BEGIN:STANDARD") != 1 || strings.Contains(kolkata, "BEGIN:DAYLIGHT") || !strings.Contains(kolkata, "TZOFFSETTO:+0530") {
+		t.Errorf("a zone without clock changes wants one STANDARD observance:\n%s", kolkata)
 	}
+
 	// One to fix the start, then two a year for 2026 through 2036.
-	if len(component.Children) != 1+2*(timezoneHorizonYears+1) {
-		t.Errorf("observances = %d", len(component.Children))
-	}
-	if !usableTimezone(component) {
-		t.Errorf("a stored VTIMEZONE must survive repair")
+	amsterdam := build(location(t, "Europe/Amsterdam"))
+	if got := strings.Count(amsterdam, "BEGIN:STANDARD") + strings.Count(amsterdam, "BEGIN:DAYLIGHT"); got != 23 {
+		t.Errorf("observances = %d", got)
 	}
 }

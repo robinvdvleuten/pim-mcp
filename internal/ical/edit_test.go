@@ -80,30 +80,14 @@ func TestBuildEventTextCannotInjectProperties(t *testing.T) {
 				t.Fatalf("build: %v", err)
 			}
 
-			for line := range strings.SplitSeq(string(data), "\n") {
-				if strings.HasPrefix(line, "ATTENDEE") {
-					t.Errorf("line %q became a property", line)
-				}
+			cal, err := parse(data)
+			if err != nil {
+				t.Fatalf("parse: %v", err)
+			}
+			if prop := cal.Events()[0].Props.Get("ATTENDEE"); prop != nil {
+				t.Errorf("the summary added a property: %q", prop.Value)
 			}
 		})
-	}
-}
-
-func TestBuildEventIsValidICalendar(t *testing.T) {
-	data, err := BuildEvent("uid-1", EventFields{
-		Summary: "x",
-		Start:   date(t, "2026-11-10T09:00:00Z"),
-		End:     date(t, "2026-11-10T10:00:00Z"),
-	}, fixedNow)
-	if err != nil {
-		t.Fatalf("build: %v", err)
-	}
-
-	text := string(data)
-	for _, want := range []string{"VERSION:2.0\r\n", "PRODID:", "UID:uid-1\r\n", "DTSTAMP:20261105T120000Z\r\n", "DTSTART:20261110T090000Z\r\n", "DTEND:20261110T100000Z\r\n"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("%q missing from:\n%s", want, text)
-		}
 	}
 }
 

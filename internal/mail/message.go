@@ -27,13 +27,13 @@ const (
 // Errors callers can act on.
 var (
 	// ErrMessageTooLarge means a message or part is over the size the server reads.
-	ErrMessageTooLarge = errors.New("over the 25 MiB limit")
+	ErrMessageTooLarge = fmt.Errorf("over the %d MiB limit", maxMessageBytes>>20)
 	// ErrNoCalendarPart means a message holds no calendar invite.
 	ErrNoCalendarPart = errors.New("this message has no calendar part")
 	// ErrEmptyCalendarPart means a message's calendar part holds nothing.
 	ErrEmptyCalendarPart = errors.New("this message's calendar part is empty")
 	// ErrCalendarPartTooLarge means an invite is bigger than any real one.
-	ErrCalendarPartTooLarge = errors.New("the calendar part is over the 1 MiB limit")
+	ErrCalendarPartTooLarge = fmt.Errorf("the calendar part is over the %d MiB limit", maxCalendarPartBytes>>20)
 	// ErrNoSuchPart means a message has no part with the given path.
 	ErrNoSuchPart = errors.New("this message has no such part; use a path from parts")
 	// ErrPartNotText means a part is not text.

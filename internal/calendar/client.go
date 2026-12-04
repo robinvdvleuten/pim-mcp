@@ -21,7 +21,7 @@ const maxResponseBytes = 16 << 20
 // Errors callers can act on.
 var (
 	// ErrResponseTooLarge means a server sent more than we read.
-	ErrResponseTooLarge = errors.New("the server's response is over the 16 MiB limit, ask for less")
+	ErrResponseTooLarge = fmt.Errorf("the server's response is over the %d MiB limit, ask for less", maxResponseBytes>>20)
 	// ErrConflict means the event changed on the server since it was read.
 	ErrConflict = errors.New("conflict: event changed elsewhere, re-read it")
 	// ErrLoginRefused means the server turned down the username or password.

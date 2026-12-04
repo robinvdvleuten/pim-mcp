@@ -80,27 +80,24 @@ func TestRecurrenceRule(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fields := tt.fields
-			fields.Recurrence = tt.rule
+			fields.Summary, fields.Recurrence = "Standup", tt.rule
 
-			got, err := recurrenceRule(fields)
+			data, err := BuildEvent("uid", fields, fixedNow)
 
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-					t.Fatalf("err = %v, want one naming %q (rule %q)", err, tt.wantErr, got)
+					t.Fatalf("err = %v, want one naming %q", err, tt.wantErr)
 				}
-				if _, err := BuildEvent("uid", fields, fixedNow); err == nil {
-					t.Errorf("BuildEvent accepted it")
-				}
-				if CheckRecurrence(fields) == nil {
-					t.Errorf("CheckRecurrence accepted it")
+				if fields.Check() == nil {
+					t.Errorf("Check accepted it")
 				}
 				return
 			}
-			if err != nil || got != tt.want {
-				t.Errorf("rule = %q, %v, want %q", got, err, tt.want)
+			if err != nil || !strings.Contains(string(data), "\r\nRRULE:"+tt.want+"\r\n") {
+				t.Errorf("err = %v, want RRULE:%s in\n%s", err, tt.want, data)
 			}
-			if CheckRecurrence(fields) != nil {
-				t.Errorf("CheckRecurrence refused it")
+			if err := fields.Check(); err != nil {
+				t.Errorf("Check refused it: %v", err)
 			}
 		})
 	}

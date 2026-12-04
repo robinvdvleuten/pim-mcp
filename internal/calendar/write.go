@@ -13,7 +13,7 @@ import (
 
 // CreateEvent adds a new event to a calendar, recurring if the fields say so.
 func (c *Client) CreateEvent(ctx context.Context, calendarID string, fields ical.EventFields, loc *time.Location) (*Event, error) {
-	if err := checkFields(fields); err != nil {
+	if err := fields.Check(); err != nil {
 		return nil, err
 	}
 	calendarID, err := c.calendarPath(ctx, calendarID)
@@ -35,16 +35,6 @@ func (c *Client) CreateEvent(ctx context.Context, calendarID string, fields ical
 		return nil, err
 	}
 	return storedEvent(data, calendarID, eventID, etag, fields, loc)
-}
-
-func checkFields(fields ical.EventFields) error {
-	if strings.TrimSpace(fields.Summary) == "" {
-		return fmt.Errorf("an event needs a summary")
-	}
-	if err := ical.CheckRange(fields.Start, fields.End); err != nil {
-		return err
-	}
-	return ical.CheckRecurrence(fields)
 }
 
 // storedEvent reads back what was written, so the answer shows the event the way

@@ -30,18 +30,39 @@ type EventFields struct {
 	Zone       *time.Location
 }
 
+// errNoSummary is the one rule a new event and a change to one share.
+var errNoSummary = errors.New("an event needs a summary")
+
+// Check refuses fields that BuildEvent would refuse, so that a caller can fail
+// before it connects to anything.
+func (f EventFields) Check() error {
+	_, err := f.check()
+	return err
+}
+
+// check also returns the recurrence rule in the form to store.
+func (f EventFields) check() (string, error) {
+	if strings.TrimSpace(f.Summary) == "" {
+		return "", errNoSummary
+	}
+	if err := CheckRange(f.Start, f.End); err != nil {
+		return "", err
+	}
+	if f.Recurrence == "" {
+		return "", nil
+	}
+	return recurrenceRule(f)
+}
+
 // BuildEvent encodes an event. A single timed event is stored in UTC, because
 // naming a zone would oblige it to carry the zone's full definition, and without
 // a recurrence rule the instant is all that matters. A recurring timed event has
 // to stay at its local time across clock changes, so it is stored in its zone,
 // with a VTIMEZONE that RFC 5545 requires beside any TZID.
 func BuildEvent(uid string, fields EventFields, now time.Time) ([]byte, error) {
-	rule := ""
-	if fields.Recurrence != "" {
-		var err error
-		if rule, err = recurrenceRule(fields); err != nil {
-			return nil, err
-		}
+	rule, err := fields.check()
+	if err != nil {
+		return nil, err
 	}
 	event := goical.NewEvent()
 	event.Props.SetText(goical.PropUID, uid)
@@ -199,7 +220,7 @@ func (p EventPatch) check() error {
 		return errors.New("nothing to change")
 	}
 	if p.Summary != nil && strings.TrimSpace(*p.Summary) == "" {
-		return errors.New("an event needs a summary")
+		return errNoSummary
 	}
 	return nil
 }

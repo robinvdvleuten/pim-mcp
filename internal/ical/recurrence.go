@@ -19,16 +19,6 @@ const recurrenceWindow = 8 // years
 // no room for a colon, space or line break, so a rule can't add a property.
 var ruleShape = regexp.MustCompile(`^[A-Z][A-Z-]*=[A-Z0-9,+-]+(;[A-Z][A-Z-]*=[A-Z0-9,+-]+)*$`)
 
-// CheckRecurrence refuses the recurrence of fields if BuildEvent would. It lets
-// callers fail before they connect to anything.
-func CheckRecurrence(fields EventFields) error {
-	if fields.Recurrence == "" {
-		return nil
-	}
-	_, err := recurrenceRule(fields)
-	return err
-}
-
 // recurrenceRule validates the agent's RRULE against the event's start and
 // returns it in the form to store. Start is in the event's zone for a timed
 // event, and its date is what counts for an all-day one.
@@ -142,7 +132,8 @@ func untilFor(value string, fields EventFields) (time.Time, bool, error) {
 func recurrenceZone(fields EventFields) (*time.Location, error) {
 	zone := fields.Zone
 	if zone == nil {
-		return nil, errors.New("a recurring timed event needs a time zone, so that it keeps its local time when clocks change")
+		return nil, errors.New("a recurring timed event needs a time zone (an IANA name such as Europe/Amsterdam), " +
+			"so that it keeps its local time when clocks change; an offset alone can't say that")
 	}
 	name := zone.String()
 	if name == "" || name == "Local" || !zoneName.MatchString(name) {

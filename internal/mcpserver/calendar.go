@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -203,95 +202,23 @@ type CreateEventInput struct {
 }
 
 func (in CreateEventInput) fields() (ical.EventFields, error) {
-	fields := ical.EventFields{Summary: in.Summary, Location: in.Location, Description: in.Description, Recurrence: in.Recurrence}
-	timed := in.Start != "" || in.End != ""
-	switch {
-	case timed && in.Date != "":
-		return fields, errors.New("give either start and end, or date, not both")
-	case in.EndDate != "" && in.Date == "":
-		return fields, errors.New("end_date needs a date")
-	case in.Date != "":
-		var err error
-		fields.AllDay = true
-		fields.Start, fields.End, err = allDayRange(in.Date, in.EndDate)
-		if err != nil {
-			return fields, err
-		}
-		return fields, ical.CheckRecurrence(fields)
-	case in.Start == "" || in.End == "":
-		return fields, errors.New("give start and end, or date")
-	}
-	var err error
-	if fields.Start, err = parseEventTime("start", in.Start, in.Timezone); err != nil {
-		return fields, err
-	}
-	if fields.End, err = parseEventTime("end", in.End, in.Timezone); err != nil {
-		return fields, err
-	}
-	if in.Recurrence == "" {
-		return fields, nil
-	}
-	// A recurring event keeps its local time across clock changes, which an
-	// offset can't, so the zone has to be named even when start has an offset.
-	if in.Timezone == "" {
-		return fields, errors.New("a recurring timed event needs timezone (an IANA name such as Europe/Amsterdam), " +
-			"so that it keeps its local time when clocks change; an offset alone can't say that")
-	}
-	if fields.Zone, err = loadZone(in.Timezone); err != nil {
-		return fields, err
-	}
-	fields.Start, fields.End = fields.Start.In(fields.Zone), fields.End.In(fields.Zone)
-	return fields, ical.CheckRecurrence(fields)
-}
-
-// allDayRange returns the first day and the day after the last, as iCalendar
-// wants it.
-func allDayRange(first, last string) (time.Time, time.Time, error) {
-	start, err := time.Parse(time.DateOnly, first)
+	times, err := readEventTimes(in.Start, in.End, in.Timezone, in.Date, in.EndDate)
 	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("date must be YYYY-MM-DD, not %q", first)
+		return ical.EventFields{}, err
 	}
-	if last == "" {
-		return start, start.AddDate(0, 0, 1), nil
+	if times.start == nil || times.end == nil {
+		return ical.EventFields{}, errors.New("give start and end, or date")
 	}
-	end, err := time.Parse(time.DateOnly, last)
-	if err != nil {
-		return time.Time{}, time.Time{}, fmt.Errorf("end_date must be YYYY-MM-DD, not %q", last)
-	}
-	if end.Before(start) {
-		return time.Time{}, time.Time{}, errors.New("end_date is before date")
-	}
-	return start, end.AddDate(0, 0, 1), nil
-}
-
-// parseEventTime reads RFC 3339, or a local time in the given zone. It won't
-// assume a zone for a local time, as a wrong guess puts the event at the wrong
-// hour with nothing to show for it.
-func parseEventTime(name, value, zone string) (time.Time, error) {
-	if at, err := time.Parse(time.RFC3339, value); err == nil {
-		return at, nil
-	}
-	if zone == "" {
-		return time.Time{}, fmt.Errorf("%s %q needs an offset, or a timezone alongside it", name, value)
-	}
-	loc, err := loadZone(zone)
-	if err != nil {
-		return time.Time{}, err
-	}
-	for _, layout := range []string{"2006-01-02T15:04:05", "2006-01-02T15:04"} {
-		if at, err := time.ParseInLocation(layout, value, loc); err == nil {
-			return at, nil
-		}
-	}
-	return time.Time{}, fmt.Errorf("%s must be RFC 3339 or a local time such as 2026-11-10T09:00, not %q", name, value)
-}
-
-func loadZone(zone string) (*time.Location, error) {
-	loc, err := time.LoadLocation(zone)
-	if err != nil || zone == "Local" {
-		return nil, fmt.Errorf("%q is not a known time zone", zone)
-	}
-	return loc, nil
+	return ical.EventFields{
+		Summary:     in.Summary,
+		Location:    in.Location,
+		Description: in.Description,
+		Start:       *times.start,
+		End:         *times.end,
+		AllDay:      times.allDay,
+		Recurrence:  in.Recurrence,
+		Zone:        times.zone,
+	}, nil
 }
 
 func (s *Server) calendarCreateEvent(ctx context.Context, _ *mcp.CallToolRequest, in CreateEventInput) (*mcp.CallToolResult, calendar.Event, error) {
@@ -331,32 +258,15 @@ type UpdateEventInput struct {
 }
 
 func (in UpdateEventInput) patch() (ical.EventPatch, error) {
-	patch := ical.EventPatch{Summary: in.Summary, Location: in.Location, Description: in.Description}
-	switch {
-	case (in.Start != "" || in.End != "") && in.Date != "":
-		return patch, errors.New("give start and end, or date, not both")
-	case in.EndDate != "" && in.Date == "":
-		return patch, errors.New("end_date needs a date")
-	case in.Date != "":
-		start, end, err := allDayRange(in.Date, in.EndDate)
-		patch.AllDay, patch.Start, patch.End = true, &start, &end
-		return patch, err
-	}
-	if in.Start != "" {
-		at, err := parseEventTime("start", in.Start, in.Timezone)
-		if err != nil {
-			return patch, err
-		}
-		patch.Start = &at
-	}
-	if in.End != "" {
-		at, err := parseEventTime("end", in.End, in.Timezone)
-		if err != nil {
-			return patch, err
-		}
-		patch.End = &at
-	}
-	return patch, nil
+	times, err := readEventTimes(in.Start, in.End, in.Timezone, in.Date, in.EndDate)
+	return ical.EventPatch{
+		Summary:     in.Summary,
+		Location:    in.Location,
+		Description: in.Description,
+		Start:       times.start,
+		End:         times.end,
+		AllDay:      times.allDay,
+	}, err
 }
 
 func (s *Server) calendarUpdateEvent(ctx context.Context, _ *mcp.CallToolRequest, in UpdateEventInput) (*mcp.CallToolResult, calendar.UpdatedEvent, error) {

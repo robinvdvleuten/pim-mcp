@@ -168,18 +168,3 @@ func (in SearchInput) criteria(zone *time.Location) (mail.Criteria, error) {
 		Limit:       limit,
 	}, nil
 }
-
-// parseMoment reads RFC 3339, or a date in the user's zone. An empty value is a
-// zero time.
-func parseMoment(name, value string, zone *time.Location) (time.Time, error) {
-	if value == "" {
-		return time.Time{}, nil
-	}
-	if at, err := time.Parse(time.RFC3339, value); err == nil {
-		return at, nil
-	}
-	if at, err := time.ParseInLocation(time.DateOnly, value, zone); err == nil {
-		return at, nil
-	}
-	return time.Time{}, fmt.Errorf("%s must be RFC 3339 or YYYY-MM-DD, not %q", name, value)
-}

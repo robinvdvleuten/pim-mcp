@@ -86,7 +86,7 @@ func (s *Server) accountInfo(_ context.Context, _ *mcp.CallToolRequest, in Accou
 		Email:        a.Email,
 		Username:     a.Username,
 		IMAPAddress:  a.IMAP.Addr,
-		IMAPSecurity: a.IMAP.Security,
+		IMAPSecurity: string(a.IMAP.Security),
 		CalDAVURL:    a.CalDAV.URL,
 		ReadOnly:     s.options.ReadOnly,
 		Timezone:     ical.ZoneName(s.zone()),

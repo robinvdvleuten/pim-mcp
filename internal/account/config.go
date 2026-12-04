@@ -21,13 +21,6 @@ import (
 // ErrNoAccount means no account has been configured yet.
 var ErrNoAccount = errors.New("no account configured, run: pim-mcp account add")
 
-// IMAP security modes.
-const (
-	SecurityTLS      = "tls"
-	SecurityStartTLS = "starttls"
-	SecurityNone     = "none"
-)
-
 const implicitTLSPort = "993"
 
 // Account describes one person's services. It never holds a secret.
@@ -40,8 +33,8 @@ type Account struct {
 
 // IMAP says how to reach the mail server.
 type IMAP struct {
-	Addr     string `json:"addr"`
-	Security string `json:"security"`
+	Addr     string             `json:"addr"`
+	Security transport.Security `json:"security"`
 }
 
 // CalDAV says how to reach the calendar server.
@@ -64,14 +57,8 @@ func (a Account) Validate() error {
 	if err != nil || host == "" {
 		return fmt.Errorf("IMAP address %q must look like host:port", a.IMAP.Addr)
 	}
-	switch a.IMAP.Security {
-	case SecurityTLS, SecurityStartTLS:
-	case SecurityNone:
-		if !transport.IsLoopback(host) {
-			return fmt.Errorf("plain IMAP to %s: %w", host, transport.ErrInsecure)
-		}
-	default:
-		return fmt.Errorf("IMAP security %q must be %s, %s or %s", a.IMAP.Security, SecurityTLS, SecurityStartTLS, SecurityNone)
+	if err := a.IMAP.Security.CheckHost(host); err != nil {
+		return err
 	}
 
 	u, err := url.Parse(a.CalDAV.URL)
@@ -87,11 +74,11 @@ func (a Account) Validate() error {
 
 // DefaultIMAPSecurity picks the mode a port conventionally uses. Plain IMAP is
 // never the default.
-func DefaultIMAPSecurity(addr string) string {
+func DefaultIMAPSecurity(addr string) transport.Security {
 	if _, port, err := net.SplitHostPort(addr); err == nil && port == implicitTLSPort {
-		return SecurityTLS
+		return transport.SecurityTLS
 	}
-	return SecurityStartTLS
+	return transport.SecurityStartTLS
 }
 
 // configFile holds a list of accounts. The first is the default.

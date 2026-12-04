@@ -8,6 +8,7 @@ import (
 
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 func dialTestCLI(t *testing.T, caldavURL string) *cli {
@@ -24,7 +25,7 @@ func saveDialAccount(t *testing.T, store *account.Store, caldavURL string) {
 	err := store.Add(account.Account{
 		Email:    "me@example.org",
 		Username: "me",
-		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: account.SecurityTLS},
+		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: transport.SecurityTLS},
 		CalDAV:   account.CalDAV{URL: caldavURL},
 	})
 	if err != nil {

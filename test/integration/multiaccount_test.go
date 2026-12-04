@@ -16,6 +16,7 @@ import (
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
 	"github.com/robinvdvleuten/pim-mcp/internal/mcpserver"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 // twoAccountSession serves two accounts, Radicale as the first and Baikal as the
@@ -33,7 +34,7 @@ func twoAccountSession(t *testing.T) (*mcp.ClientSession, [2]caldavServer, [2]st
 		}
 		accounts = append(accounts, account.Account{
 			Email: emails[i], Username: caldavUser,
-			IMAP:   account.IMAP{Addr: dovecotPlainAddr, Security: account.SecurityNone},
+			IMAP:   account.IMAP{Addr: dovecotPlainAddr, Security: transport.SecurityNone},
 			CalDAV: account.CalDAV{URL: s.url},
 		})
 		byEmail[emails[i]] = s

@@ -16,7 +16,7 @@ func validAccount() Account {
 	return Account{
 		Email:    "me@example.org",
 		Username: "me",
-		IMAP:     IMAP{Addr: "mail.example.org:993", Security: SecurityTLS},
+		IMAP:     IMAP{Addr: "mail.example.org:993", Security: transport.SecurityTLS},
 		CalDAV:   CalDAV{URL: "https://dav.example.org/"},
 	}
 }
@@ -147,8 +147,8 @@ func TestValidate(t *testing.T) {
 		{"no username", func(a *Account) { a.Username = "" }, "username"},
 		{"IMAP address without port", func(a *Account) { a.IMAP.Addr = "mail.example.org" }, "IMAP address"},
 		{"unknown IMAP security", func(a *Account) { a.IMAP.Security = "ssl" }, "IMAP security"},
-		{"STARTTLS", func(a *Account) { a.IMAP.Security = SecurityStartTLS }, ""},
-		{"plain IMAP on loopback", func(a *Account) { a.IMAP = IMAP{Addr: "127.0.0.1:143", Security: SecurityNone} }, ""},
+		{"STARTTLS", func(a *Account) { a.IMAP.Security = transport.SecurityStartTLS }, ""},
+		{"plain IMAP on loopback", func(a *Account) { a.IMAP = IMAP{Addr: "127.0.0.1:143", Security: transport.SecurityNone} }, ""},
 		{"CalDAV over HTTP on loopback", func(a *Account) { a.CalDAV.URL = "http://localhost:5232/" }, ""},
 		{"bad CalDAV URL", func(a *Account) { a.CalDAV.URL = "://" }, "CalDAV URL"},
 		{"CalDAV URL with no host", func(a *Account) { a.CalDAV.URL = "https:///dav" }, "CalDAV URL"},
@@ -177,7 +177,7 @@ func TestValidate(t *testing.T) {
 
 func TestValidateRefusesUnencryptedConnectionsOffLoopback(t *testing.T) {
 	tests := map[string]func(*Account){
-		"plain IMAP":  func(a *Account) { a.IMAP = IMAP{Addr: "mail.example.org:143", Security: SecurityNone} },
+		"plain IMAP":  func(a *Account) { a.IMAP = IMAP{Addr: "mail.example.org:143", Security: transport.SecurityNone} },
 		"HTTP CalDAV": func(a *Account) { a.CalDAV.URL = "http://dav.example.org/" },
 	}
 
@@ -194,10 +194,10 @@ func TestValidateRefusesUnencryptedConnectionsOffLoopback(t *testing.T) {
 }
 
 func TestDefaultIMAPSecurity(t *testing.T) {
-	tests := map[string]string{
-		"mail.example.org:993": SecurityTLS,
-		"mail.example.org:143": SecurityStartTLS,
-		"mail.example.org:587": SecurityStartTLS,
+	tests := map[string]transport.Security{
+		"mail.example.org:993": transport.SecurityTLS,
+		"mail.example.org:143": transport.SecurityStartTLS,
+		"mail.example.org:587": transport.SecurityStartTLS,
 	}
 
 	for addr, want := range tests {

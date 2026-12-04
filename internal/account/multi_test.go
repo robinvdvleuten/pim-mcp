@@ -8,13 +8,15 @@ import (
 	"testing"
 
 	"github.com/zalando/go-keyring"
+
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 func workAccount() Account {
 	return Account{
 		Email:    "me@work.example",
 		Username: "me",
-		IMAP:     IMAP{Addr: "mail.work.example:993", Security: SecurityTLS},
+		IMAP:     IMAP{Addr: "mail.work.example:993", Security: transport.SecurityTLS},
 		CalDAV:   CalDAV{URL: "https://dav.work.example/"},
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestIsLoopback(t *testing.T) {
+func TestCheckHost(t *testing.T) {
 	tests := map[string]bool{
 		"localhost":             true,
 		"127.0.0.1":             true,
@@ -19,8 +19,16 @@ func TestIsLoopback(t *testing.T) {
 	}
 
 	for host, want := range tests {
-		if got := IsLoopback(host); got != want {
-			t.Errorf("IsLoopback(%q) = %v, want %v", host, got, want)
+		if got := SecurityNone.CheckHost(host) == nil; got != want {
+			t.Errorf("plain to %q allowed = %v, want %v", host, got, want)
+		}
+		if err := SecurityStartTLS.CheckHost(host); err != nil {
+			t.Errorf("STARTTLS to %q: %v", host, err)
+		}
+	}
+	for _, unknown := range []Security{"", "ssl"} {
+		if unknown.CheckHost("mail.example.org") == nil {
+			t.Errorf("mode %q was accepted", unknown)
 		}
 	}
 }

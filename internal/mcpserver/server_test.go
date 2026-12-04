@@ -18,6 +18,7 @@ import (
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 func connect(t *testing.T, server *mcp.Server) *mcp.ClientSession {
@@ -85,7 +86,7 @@ func testAccount() (*account.Account, error) {
 	return &account.Account{
 		Email:    "me@example.org",
 		Username: "me",
-		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: account.SecurityTLS},
+		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: transport.SecurityTLS},
 		CalDAV:   account.CalDAV{URL: "https://dav.example.org/"},
 	}, nil
 }
@@ -133,7 +134,7 @@ func TestAccountInfoReturnsTheAccount(t *testing.T) {
 				Email:        "me@example.org",
 				Username:     "me",
 				IMAPAddress:  "mail.example.org:993",
-				IMAPSecurity: account.SecurityTLS,
+				IMAPSecurity: string(transport.SecurityTLS),
 				CalDAVURL:    "https://dav.example.org/",
 				ReadOnly:     readOnly,
 				Timezone:     "Pacific/Auckland",

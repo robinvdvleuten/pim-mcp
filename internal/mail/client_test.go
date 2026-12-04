@@ -19,7 +19,7 @@ func TestDialRefusesPlainIMAPOffLoopback(t *testing.T) {
 
 	for _, addr := range addrs {
 		t.Run(addr, func(t *testing.T) {
-			_, err := Dial(t.Context(), Config{Addr: addr, Security: SecurityNone})
+			_, err := Dial(t.Context(), Config{Addr: addr, Security: transport.SecurityNone})
 
 			if !errors.Is(err, transport.ErrInsecure) {
 				t.Errorf("err = %v, want transport.ErrInsecure", err)
@@ -45,7 +45,7 @@ func TestDialStopsWhenContextEndsDuringGreeting(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 
-	_, err = Dial(ctx, Config{Addr: listener.Addr().String(), Security: SecurityNone})
+	_, err = Dial(ctx, Config{Addr: listener.Addr().String(), Security: transport.SecurityNone})
 
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v, want context.DeadlineExceeded", err)

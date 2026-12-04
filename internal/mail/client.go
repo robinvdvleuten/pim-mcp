@@ -21,20 +21,10 @@ import (
 	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
-// Security selects how the connection is protected. The zero value is TLS.
-type Security int
-
-// Supported transports.
-const (
-	SecurityTLS Security = iota
-	SecurityStartTLS
-	SecurityNone
-)
-
 // Config holds what is needed to reach and log in to an IMAP server.
 type Config struct {
 	Addr     string
-	Security Security
+	Security transport.Security
 	Username string
 	Password string
 }
@@ -117,13 +107,14 @@ func Dial(ctx context.Context, cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("parse address: %w", err)
 	}
-	if cfg.Security == SecurityNone && !transport.IsLoopback(host) {
-		return nil, fmt.Errorf("connect to %s: %w", host, transport.ErrInsecure)
+	if err := cfg.Security.CheckHost(host); err != nil {
+		return nil, err
 	}
 	tlsConfig := &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	implicitTLS := cfg.Security == transport.SecurityTLS
 
 	var conn net.Conn
-	if cfg.Security == SecurityTLS {
+	if implicitTLS {
 		conn, err = (&tls.Dialer{Config: tlsConfig}).DialContext(ctx, "tcp", cfg.Addr)
 	} else {
 		conn, err = (&net.Dialer{}).DialContext(ctx, "tcp", cfg.Addr)
@@ -141,7 +132,7 @@ func Dial(ctx context.Context, cfg Config) (*Client, error) {
 		WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader},
 	}
 	var client *imapclient.Client
-	if cfg.Security == SecurityStartTLS {
+	if cfg.Security == transport.SecurityStartTLS {
 		client, err = imapclient.NewStartTLS(conn, options)
 		if err != nil {
 			_ = conn.Close()

@@ -16,6 +16,7 @@ import (
 	"github.com/emersion/go-imap/v2/imapclient"
 
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 const dovecotPassword = "test-password"
@@ -29,7 +30,7 @@ const icsBodyBase64 = "QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KTUVUSE9EOlJFUVVF\
 func dovecotConfig(user string) mail.Config {
 	return mail.Config{
 		Addr:     dovecotPlainAddr,
-		Security: mail.SecurityNone,
+		Security: transport.SecurityNone,
 		Username: user,
 		Password: dovecotPassword,
 	}
@@ -197,10 +198,10 @@ func TestIMAPVerifiesServerCertificate(t *testing.T) {
 	tests := []struct {
 		name string
 		addr string
-		sec  mail.Security
+		sec  transport.Security
 	}{
-		{"implicit TLS", dovecotTLSAddr, mail.SecurityTLS},
-		{"STARTTLS", dovecotPlainAddr, mail.SecurityStartTLS},
+		{"implicit TLS", dovecotTLSAddr, transport.SecurityTLS},
+		{"STARTTLS", dovecotPlainAddr, transport.SecurityStartTLS},
 	}
 
 	for _, tt := range tests {
@@ -228,7 +229,7 @@ func TestIMAPLiveAccount(t *testing.T) {
 	}
 	c, err := mail.Dial(t.Context(), mail.Config{
 		Addr:     addr,
-		Security: mail.SecurityTLS,
+		Security: transport.SecurityTLS,
 		Username: os.Getenv("PIM_MCP_LIVE_IMAP_USER"),
 		Password: os.Getenv("PIM_MCP_LIVE_IMAP_PASSWORD"),
 	})

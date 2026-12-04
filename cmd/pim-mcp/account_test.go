@@ -13,6 +13,7 @@ import (
 
 	"github.com/robinvdvleuten/hearsay"
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 const testPassword = "correct-horse-battery"
@@ -119,7 +120,7 @@ func TestAccountAddSavesAccountAndPassword(t *testing.T) {
 	want := account.Account{
 		Email:    "me@example.org",
 		Username: "me@example.org",
-		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: account.SecurityTLS},
+		IMAP:     account.IMAP{Addr: "mail.example.org:993", Security: transport.SecurityTLS},
 		CalDAV:   account.CalDAV{URL: "https://dav.example.org/"},
 	}
 	if *got != want {
@@ -176,7 +177,7 @@ func TestAccountAddOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if got.Username != "tester" || got.IMAP.Security != account.SecurityNone {
+	if got.Username != "tester" || got.IMAP.Security != transport.SecurityNone {
 		t.Errorf("account = %+v", *got)
 	}
 }
@@ -453,7 +454,7 @@ func TestAccountAddDiscoversAndConfirmsBeforeAskingForThePassword(t *testing.T) 
 	want := account.Account{
 		Email:    "me@example.org",
 		Username: "found-user",
-		IMAP:     account.IMAP{Addr: "imap.found.example.org:143", Security: account.SecurityStartTLS},
+		IMAP:     account.IMAP{Addr: "imap.found.example.org:143", Security: transport.SecurityStartTLS},
 		CalDAV:   account.CalDAV{URL: "https://dav.found.example.org/"},
 	}
 	if *got != want {

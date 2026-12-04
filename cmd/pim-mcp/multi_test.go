@@ -12,6 +12,7 @@ import (
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 func addArgsFor(email string) []string {
@@ -358,8 +359,8 @@ func dialTwoAccounts(t *testing.T, sameEndpoint bool) *cli {
 	keyring.MockInit()
 	t.Setenv(account.PasswordEnv, "")
 	store := account.NewStore(t.TempDir())
-	first := account.Account{Email: "me@example.org", Username: "me", IMAP: account.IMAP{Addr: "mail.example.org:993", Security: account.SecurityTLS}, CalDAV: account.CalDAV{URL: "https://dav.example.org/"}}
-	second := account.Account{Email: "me@work.example", Username: "work-me", IMAP: account.IMAP{Addr: "mail.work.example:993", Security: account.SecurityStartTLS}, CalDAV: account.CalDAV{URL: "https://dav.work.example/"}}
+	first := account.Account{Email: "me@example.org", Username: "me", IMAP: account.IMAP{Addr: "mail.example.org:993", Security: transport.SecurityTLS}, CalDAV: account.CalDAV{URL: "https://dav.example.org/"}}
+	second := account.Account{Email: "me@work.example", Username: "work-me", IMAP: account.IMAP{Addr: "mail.work.example:993", Security: transport.SecurityStartTLS}, CalDAV: account.CalDAV{URL: "https://dav.work.example/"}}
 	if sameEndpoint {
 		second.Username, second.CalDAV = first.Username, first.CalDAV
 	}
@@ -390,9 +391,9 @@ func TestDialMailUsesOnlyTheNamedAccountsDetails(t *testing.T) {
 	_, _ = c.dialMail(context.Background(), "ME@EXAMPLE.ORG")
 
 	want := []mail.Config{
-		{Addr: "mail.work.example:993", Security: mail.SecurityStartTLS, Username: "work-me", Password: "second-password"},
-		{Addr: "mail.example.org:993", Security: mail.SecurityTLS, Username: "me", Password: "first-password"},
-		{Addr: "mail.example.org:993", Security: mail.SecurityTLS, Username: "me", Password: "first-password"},
+		{Addr: "mail.work.example:993", Security: transport.SecurityStartTLS, Username: "work-me", Password: "second-password"},
+		{Addr: "mail.example.org:993", Security: transport.SecurityTLS, Username: "me", Password: "first-password"},
+		{Addr: "mail.example.org:993", Security: transport.SecurityTLS, Username: "me", Password: "first-password"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("dialed with %+v,\nwant %+v", got, want)

@@ -14,6 +14,7 @@ import (
 	"github.com/robinvdvleuten/pim-mcp/internal/account"
 	"github.com/robinvdvleuten/pim-mcp/internal/calendar"
 	"github.com/robinvdvleuten/pim-mcp/internal/mail"
+	"github.com/robinvdvleuten/pim-mcp/internal/transport"
 )
 
 const checkTimeout = 20 * time.Second
@@ -98,7 +99,7 @@ func (c *cli) accountAdd(ctx context.Context, args []string) int {
 	a := account.Account{
 		Email:    *email,
 		Username: *username,
-		IMAP:     account.IMAP{Addr: *imap, Security: *imapSecurity},
+		IMAP:     account.IMAP{Addr: *imap, Security: transport.Security(*imapSecurity)},
 		CalDAV:   account.CalDAV{URL: *caldav},
 	}
 	if a.IMAP.Addr != "" && a.IMAP.Security == "" {
@@ -151,7 +152,7 @@ func (c *cli) discover(ctx context.Context, a *account.Account, useISPDB bool) (
 		if err != nil {
 			return "", fmt.Errorf("%w, pass --imap", err)
 		}
-		a.IMAP = account.IMAP{Addr: imap.Addr, Security: string(imap.Security)}
+		a.IMAP = account.IMAP{Addr: imap.Addr, Security: transport.Security(imap.Security)}
 		if a.Username == "" {
 			a.Username = imap.Username
 		}
@@ -299,24 +300,7 @@ func checkIMAP(ctx context.Context, a *account.Account, password string) error {
 }
 
 func mailConfig(a *account.Account, password string) mail.Config {
-	return mail.Config{
-		Addr:     a.IMAP.Addr,
-		Security: mailSecurity(a.IMAP.Security),
-		Username: a.Username,
-		Password: password,
-	}
-}
-
-// mailSecurity falls through to TLS, the safest choice, on anything unknown.
-func mailSecurity(security string) mail.Security {
-	switch security {
-	case account.SecurityStartTLS:
-		return mail.SecurityStartTLS
-	case account.SecurityNone:
-		return mail.SecurityNone
-	default:
-		return mail.SecurityTLS
-	}
+	return mail.Config{Addr: a.IMAP.Addr, Security: a.IMAP.Security, Username: a.Username, Password: password}
 }
 
 func checkCalDAV(ctx context.Context, a *account.Account, password string) error {

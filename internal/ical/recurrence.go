@@ -20,8 +20,8 @@ const recurrenceWindow = 8 // years
 var ruleShape = regexp.MustCompile(`^[A-Z][A-Z-]*=[A-Z0-9,+-]+(;[A-Z][A-Z-]*=[A-Z0-9,+-]+)*$`)
 
 // recurrenceRule validates the agent's RRULE against the event's start and
-// returns it in the form to store. Start is in the event's zone for a timed
-// event, and its date is what counts for an all-day one.
+// returns it in the form to store. A timed start counts in the event's zone,
+// and an all-day one by its date.
 func recurrenceRule(fields EventFields) (string, error) {
 	rule := strings.ToUpper(fields.Recurrence)
 	if strings.HasPrefix(rule, "RRULE:") {
@@ -128,7 +128,6 @@ func untilFor(value string, fields EventFields) (time.Time, bool, error) {
 	return time.Time{}, false, fmt.Errorf("recurrence UNTIL=%s must be a date such as 20261231, or a UTC date-time ending in Z", value)
 }
 
-// recurrenceZone returns the zone a timed recurring event is kept in.
 func recurrenceZone(fields EventFields) (*time.Location, error) {
 	zone := fields.Zone
 	if zone == nil {

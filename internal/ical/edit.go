@@ -106,7 +106,6 @@ func BuildEvent(uid string, fields EventFields, now time.Time) ([]byte, error) {
 	return encode(cal)
 }
 
-// zonedTime is a local date-time with its TZID.
 func zonedTime(name string, at time.Time, zone *time.Location) *goical.Prop {
 	prop := goical.NewProp(name)
 	prop.Value = at.In(zone).Format(localFormat)
@@ -635,7 +634,6 @@ func moveOverride(z *zones, event *goical.Event, patch EventPatch) error {
 	return setEnd(event.Component, patch, old.prop, newEnd, old.isDate)
 }
 
-// newOverride copies the series for one slot and adds it to the calendar.
 func newOverride(z *zones, cal *goical.Calendar, master *goical.Event, slot time.Time) (*goical.Event, error) {
 	series, err := readTiming(z, master)
 	if err != nil {

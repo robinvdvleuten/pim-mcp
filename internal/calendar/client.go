@@ -41,9 +41,6 @@ type Config struct {
 
 // Client talks to one CalDAV server.
 //
-// Writes use net/http directly because go-webdav's PutCalendarObject can't send
-// preconditions and hides the status code in an internal error type.
-//
 // Every calendar or event ID a caller passes in must lie inside the calendar
 // home, see scope.go.
 type Client struct {
@@ -60,8 +57,7 @@ type Client struct {
 	homeLooking chan struct{}
 }
 
-// Object is a stored calendar resource. ETag is unquoted, as go-webdav's
-// queries return it.
+// Object is a stored calendar resource. ETag is unquoted.
 type Object struct {
 	Path string
 	ETag string

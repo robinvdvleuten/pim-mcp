@@ -313,7 +313,6 @@ func instances(rule *rrule.RRule) func() (time.Time, bool, error) {
 	}
 }
 
-// readEvent returns an event's shared fields, its start and its length.
 func readEvent(z *zones, event *goical.Event) (Occurrence, time.Time, span, error) {
 	t, err := readTiming(z, event)
 	if err != nil {
@@ -381,7 +380,6 @@ func readLength(z *zones, event *goical.Event, start time.Time, isDate bool) (sp
 	return span{}, nil
 }
 
-// readRule returns the event's RRULE, or nil if it has none.
 func readRule(event *goical.Event, start time.Time, allDay bool) (*rrule.RRule, error) {
 	prop := event.Props.Get(goical.PropRecurrenceRule)
 	if prop == nil {

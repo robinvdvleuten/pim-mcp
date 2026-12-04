@@ -29,7 +29,6 @@ func (c *Client) homeSet(ctx context.Context) (string, error) {
 			c.homeMu.Unlock()
 			select {
 			case <-looking:
-				// The lookup ended, perhaps in failure. Check again.
 				continue
 			case <-ctx.Done():
 				return "", ctx.Err()

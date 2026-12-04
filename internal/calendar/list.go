@@ -166,7 +166,6 @@ func (c *Client) propfind(ctx context.Context, target, depth, props string) ([]d
 	return c.multistatus(ctx, "PROPFIND", target, depth, body)
 }
 
-// multistatus sends a WebDAV request and reads the responses it gets back.
 func (c *Client) multistatus(ctx context.Context, method, target, depth, body string) ([]davResponse, error) {
 	req, err := c.newRequest(ctx, method, target, strings.NewReader(body))
 	if err != nil {

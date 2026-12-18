@@ -11,7 +11,7 @@ require (
 	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/robinvdvleuten/hearsay v0.1.1
-	github.com/robinvdvleuten/tzatziki v0.1.1
+	github.com/robinvdvleuten/tzatziki v0.2.0
 	github.com/teambition/rrule-go v1.8.2
 	github.com/zalando/go-keyring v0.2.8
 	golang.org/x/net v0.65.0

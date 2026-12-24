@@ -15,8 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         go: [~1.26, stable]
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -45,6 +44,9 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go build -v -o pim-mcp ./cmd/pim-mcp
+      # Releases ship these too; catch compile errors before the tag.
+      - run: GOOS=darwin go build ./...
+      - run: GOOS=windows go build ./...
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: pim-mcp
